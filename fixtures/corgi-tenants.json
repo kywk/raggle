@@ -1,0 +1,78 @@
+{
+  "products": [
+    {
+      "name": "Bloodhound",
+      "tenant_id": "synthetic-bloodhound",
+      "project_id": "qa-bloodhound",
+      "workspace_id": "qa",
+      "agent_id": "qa-evidence-analysis",
+      "source_id": "synthetic-field-change",
+      "dataset_id": "analysis-private"
+    },
+    {
+      "name": "Charlotte",
+      "tenant_id": "synthetic-charlotte",
+      "project_id": "qa-charlotte",
+      "workspace_id": "qa",
+      "agent_id": "qa-case-analysis",
+      "source_id": "synthetic-case",
+      "dataset_id": "case-private"
+    },
+    {
+      "name": "LADDI",
+      "tenant_id": "synthetic-laddi",
+      "project_id": "qa-laddi",
+      "workspace_id": "qa",
+      "agent_id": "qa-widget-draft",
+      "source_id": "synthetic-widget",
+      "dataset_id": "widget-private"
+    }
+  ],
+  "datasets": [
+    {
+      "dataset_id": "shared-contract",
+      "owner": "qa-contract-maintainers",
+      "service": "order-service",
+      "repo": "https://example.test/dogstack/orders",
+      "snapshot_refs": ["synthetic/orders/v1"],
+      "readers": [
+        ["synthetic-bloodhound", "evidence.replay"],
+        ["synthetic-charlotte", "evidence.replay"],
+        ["synthetic-laddi", "evidence.replay"]
+      ]
+    },
+    {
+      "dataset_id": "analysis-private",
+      "owner": "qa-analysis-maintainers",
+      "service": "support-service",
+      "repo": "https://example.test/dogstack/analysis-private",
+      "snapshot_refs": ["synthetic/analysis/v1"],
+      "readers": [["synthetic-bloodhound", "evidence.replay"]]
+    },
+    {
+      "dataset_id": "case-private",
+      "owner": "qa-case-maintainers",
+      "service": "support-service",
+      "repo": "https://example.test/dogstack/case-private",
+      "snapshot_refs": ["synthetic/case/v1"],
+      "readers": [["synthetic-charlotte", "evidence.replay"]]
+    },
+    {
+      "dataset_id": "widget-private",
+      "owner": "qa-widget-maintainers",
+      "service": "support-service",
+      "repo": "https://example.test/dogstack/widget-private",
+      "snapshot_refs": ["synthetic/widget/v1"],
+      "readers": [["synthetic-laddi", "evidence.replay"]]
+    }
+  ],
+  "skills": [
+    {"name": "dogstack.evidence", "version": 1, "instructions": "Cite the selected snapshot reference and source line."},
+    {"name": "dogstack.evidence", "version": 2, "instructions": "Cite the snapshot reference, source line, and known coverage gaps."}
+  ],
+  "initial_assignment": {"revision": 1, "skills": ["dogstack.evidence.v1"]},
+  "assignment_changes": [
+    {"project_id": "qa-charlotte", "revision": 2, "skills": ["dogstack.evidence.v2"]},
+    {"project_id": "qa-charlotte", "revision": 3, "restored_from_revision": 1, "skills": ["dogstack.evidence.v1"]}
+  ]
+}

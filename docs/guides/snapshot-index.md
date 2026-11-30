@@ -57,6 +57,8 @@ with SnapshotIndex(database) as index:
 
 產品服務以通過驗證的身分與用途建立 `QueryAccess`。索引對每次查詢重新執行授權函式，交付函式明確核准的快照資訊和證據。部署端可依 repo、服務、預覽狀態和版本決定權限。儀表板消費端 探索操作時使用同一入口，實際業務資料由服務依當下身分授權。
 
+跨產品共讀使用 `knowledge_access` 建立同一種 `QueryAccess`，把已驗證的租戶／Project／Workspace、共讀矩陣及即時來源權限一起套用。[共讀設定範例](corgi-replay.md#啟用共讀)
+
 | 結果 | 意義 |
 |---|---|
 | `complete` | 所選版本可讀，並回傳符合查詢的關聯位置或操作目錄。 |
