@@ -1,0 +1,16 @@
+# 部署端的私有調查筆記與證據
+/local/
+
+__pycache__/
+
+# 本機試點、部署設定、驗收產物及測試資料庫
+/.local/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm

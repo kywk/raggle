@@ -1,0 +1,1 @@
+"""Dogstack snapshot exchange contract."""
