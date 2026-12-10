@@ -40,6 +40,18 @@ class ReadScope:
         self._matched_ids.update(snapshot.snapshot_id for snapshot in snapshots)
 
 
+def record_read_audit(
+    connection: Connection, reader: ReaderIdentity, action: str, snapshot_ids: list[int] | None = None,
+) -> None:
+    connection.execute(
+        """INSERT INTO access_audit (
+               action, consumer_id, purpose, user_id, project_id, workspace_id, task_id, snapshot_ids
+           ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+        (action, reader.consumer, reader.purpose, reader.user_id, reader.project,
+         reader.workspace, reader.task_id, snapshot_ids or []),
+    )
+
+
 @contextmanager
 def authorized_read(
     connection: Connection, reader: ReaderIdentity, action: str,
@@ -75,10 +87,4 @@ def authorized_read(
             )
             scope = ReadScope(connection, audiences, frozenset(row[0] for row in cursor))
         yield scope
-        cursor.execute(
-            """INSERT INTO access_audit (
-                   action, consumer_id, purpose, user_id, project_id, workspace_id, task_id, snapshot_ids
-               ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
-            (action, reader.consumer, reader.purpose, reader.user_id, reader.project,
-             reader.workspace, reader.task_id, sorted(scope._matched_ids) if scope is not None else []),
-        )
+        record_read_audit(connection, reader, action, sorted(scope._matched_ids) if scope else [])

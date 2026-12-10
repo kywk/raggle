@@ -1,0 +1,36 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "合成庫存服務", "version": "0.1.0"},
+  "paths": {
+    "/sample/stock/{sku}": {
+      "get": {
+        "summary": "讀取現有庫存",
+        "parameters": [
+          {"name": "sku", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "品項庫存",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sku": {"type": "string"},
+                    "available": {"type": "integer"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sample/stock/recount": {
+      "post": {
+        "summary": "重新盤點庫存",
+        "responses": {"204": {"description": "盤點完成"}}
+      }
+    }
+  }
+}

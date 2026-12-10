@@ -2,15 +2,10 @@ import json
 import os
 import subprocess
 import sys
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from secrets import token_urlsafe
 
 import psycopg
-import pytest
-from psycopg import sql
-from psycopg.conninfo import make_conninfo
 
 from dogstack.deployment import record_deployment
 from dogstack.snapshot import read_json
@@ -27,25 +22,6 @@ READER_ENV = {
     "DOGSTACK_WORKSPACE": "demo-workspace",
     "DOGSTACK_TASK_ID": "demo-task",
 }
-
-
-@pytest.fixture
-def role_dsn(db_dsn, role_connection):
-    @contextmanager
-    def login(group, register):
-        password = token_urlsafe()
-
-        def enable_login(admin, role):
-            register(admin, role)
-            admin.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
-                sql.Identifier(role), sql.Literal(password),
-            ))
-
-        with role_connection(group, enable_login) as connection:
-            role = connection.execute("SELECT session_user").fetchone()[0]
-            yield make_conninfo(db_dsn, user=role, password=password)
-
-    return login
 
 
 def run_cli(dsn, *args, reader=None, exit_code=0):
