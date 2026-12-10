@@ -31,6 +31,16 @@ def _timestamp(value: str) -> datetime:
     return timestamp
 
 
+def _versions(value: str) -> dict | list:
+    try:
+        versions = json.loads(value)
+    except json.JSONDecodeError as error:
+        raise argparse.ArgumentTypeError("expected a JSON object or array") from error
+    if not isinstance(versions, (dict, list)):
+        raise argparse.ArgumentTypeError("expected a JSON object or array")
+    return versions
+
+
 def _reader_options() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(add_help=False)
     for flag in ("consumer", "purpose", "user-id", "project", "workspace"):
@@ -70,7 +80,7 @@ def _graph(connection, args):
     return graph(
         connection, _reader(args), service=args.service, kind=args.kind, entity_id=args.id,
         commit=args.commit, relation_kinds=args.relation_kind, direction=args.direction,
-        max_depth=args.max_depth, field_path=args.field_path,
+        max_depth=args.max_depth, field_path=args.field_path, versions=args.versions,
     )
 
 
@@ -122,7 +132,9 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--service", required=True)
     command.add_argument("--kind", required=True)
     command.add_argument("--id", required=True)
-    command.add_argument("--commit")
+    version = command.add_mutually_exclusive_group()
+    version.add_argument("--commit")
+    version.add_argument("--versions", type=_versions, help="JSON service-to-commit map or array of snapshot refs")
     command.add_argument("--relation-kind", action="append", help="Repeat to select multiple relation kinds")
     command.add_argument("--direction", choices=("incoming", "outgoing", "both"), default="outgoing")
     command.add_argument("--max-depth", type=int, default=1)

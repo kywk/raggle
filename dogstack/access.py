@@ -75,7 +75,8 @@ def authorized_read(
         cursor.execute(
             """SELECT set_config('dogstack.consumer', %s, true), set_config('dogstack.purpose', %s, true),
                       set_config('dogstack.project', %s, true), set_config('dogstack.workspace', %s, true),
-                      set_config('dogstack.user_id', %s, true), set_config('dogstack.audiences', %s, true)""",
+                      set_config('dogstack.user_id', %s, true), set_config('dogstack.audiences', %s, true),
+                      set_config('dogstack.graph_snapshots', '', true)""",
             (reader.consumer, reader.purpose, reader.project, reader.workspace,
              reader.user_id if valid else "", ",".join(audiences)),
         )

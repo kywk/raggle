@@ -63,9 +63,11 @@ def test_audience_and_dataset_limits_apply_in_library_and_direct_sql(db_dsn, rol
     hidden = staff["entities"][0]
     staff_service = staff["service"]
     with psycopg.connect(db_dsn) as admin:
+        selected_ids = []
         for snapshot in snapshots:
             ref = import_snapshot(admin, snapshot)
             promote_snapshot(admin, ref.service, ref.commit)
+            selected_ids.append(ref.snapshot_id)
         api["commit"] = "a" * 40
         preview = import_snapshot(admin, api)
 
@@ -89,6 +91,9 @@ def test_audience_and_dataset_limits_apply_in_library_and_direct_sql(db_dsn, rol
         with portal.transaction():
             assert portal.execute("SELECT count(*) FROM entity").fetchone() == (0,)
             _set_direct_context(portal, POLICYHOLDER, "policyholder,staff")
+            portal.execute(
+                "SELECT set_config('dogstack.graph_snapshots', %s::bigint[]::text, true)", (selected_ids,),
+            )
             assert portal.execute("SELECT count(*) FROM entity WHERE id = %s", (hidden["id"],)).fetchone() == (0,)
             assert portal.execute("SELECT count(*) FROM relation WHERE source_id = %s", (hidden["id"],)).fetchone() == (0,)
             assert portal.execute("SELECT count(*) FROM evidence WHERE id = %s", (hidden["evidence_ids"][0],)).fetchone() == (0,)
@@ -103,6 +108,12 @@ def test_audience_and_dataset_limits_apply_in_library_and_direct_sql(db_dsn, rol
             _set_direct_context(review, STAFF, "staff")
             assert review.execute("SELECT count(*) FROM entity WHERE id = %s", (hidden["id"],)).fetchone() == (1,)
             assert review.execute("SELECT count(*) FROM snapshot WHERE service_id = %s", (api["service"],)).fetchone() == (0,)
+            review.execute(
+                "SELECT set_config('dogstack.graph_snapshots', %s::bigint[]::text, true)", (selected_ids,),
+            )
+            assert review.execute("SELECT kind FROM relation ORDER BY kind").fetchall() == [
+                ("implements",), ("raises",),
+            ]
 
 
 def test_rechecks_cached_commit_binding_purpose_expiry_and_audits(db_dsn, role_connection, snapshots):

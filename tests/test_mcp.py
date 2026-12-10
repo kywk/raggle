@@ -116,10 +116,11 @@ def test_mcp_transports_map_tools_and_audit_denied_grants(db_dsn, role_dsn):
             assert result("get", operation | {"commit": commit})["entities"][0]["evidence"][0]["line"] == 12
             path = result("graph", operation | {"relation_kinds": ["uses"], "direction": "incoming", "max_depth": 0})
             assert path["roots"][0]["id"] == operation["entity_id"]
-            assert result("resolve_deployment", {
+            deployment = result("resolve_deployment", {
                 "environment": "demo-stage", "service": service, "at": started.isoformat(),
                 "instance": "demo-instance", "artifact": "demo-build",
-            }) == {
+            })
+            assert deployment == {
                 "status": "complete", "reason": "one_active_version",
                 "candidates": [{
                     "commit": commit, "artifacts": ["demo-build"], "snapshot": asdict(ref),
@@ -131,6 +132,8 @@ def test_mcp_transports_map_tools_and_audit_denied_grants(db_dsn, role_dsn):
                     },
                 }],
             }
+            snapshots = [candidate["snapshot"] for candidate in deployment["candidates"]]
+            assert result("graph", operation | {"versions": snapshots})["roots"][0]["snapshot"] == asdict(ref)
             assert result("export_catalog", {})["source_snapshots"][0]["snapshot_ref"] == commit
 
             denied = call("search", args, auth={"Authorization": f"Bearer {token_urlsafe()}"})
