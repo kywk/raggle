@@ -8,6 +8,8 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 
 ## 任務
 
+> 進度（2026-12-11）：DR-01～DR-15 全部完成並合併；另完成 Nuxt 間接呼叫追蹤、部署解析逐筆回傳區間與快照中繼資料、graph 版本選擇集三項擴充（分別回應 cp 目錄包、Charlotte、Bloodhound 整合需求）。
+
 | 任務 | 內容 | 前置 | 完成條件 |
 |---|---|---|---|
 | DR-01 骨架 | 建立 Python 3.12 套件結構、依賴（psycopg3、MCP SDK、pytest）、Flyway 設定、拋棄式 PostgreSQL 測試 fixture；移除 v1 程式與 fixtures | 無 | `pytest` 可起一個空 DB 並跑完 migration；v1 程式已刪除 |
