@@ -1,8 +1,10 @@
 # dogstack 工作規範
 
-維護版本化證據契約與 CI/CD 快照；公司案例保存在 local/。
+維護多系統共用的軟體知識庫（PostgreSQL 上的實體＋關聯模型、五層存取控管、CLI／MCP／目錄包匯出）；公司案例保存在 local/。
 
-需求以 [規格](docs/requirements/spec.md) 為準。介面變更先讀 [架構](docs/architecture/overview.md)，排程與分工見 [實作計畫](docs/tracking/implementation-plan.md) 與 [任務](docs/tracking/tasks.md)。依工作類型載入下列細則。
+用語以 [GLOSSARY](GLOSSARY.md) 為準，決策見 [docs/adr/](docs/adr/)。需求以 [規格](docs/requirements/spec.md) 為準。介面變更先讀 [架構](docs/architecture/overview.md)，排程與分工見 [實作計畫](docs/tracking/implementation-plan.md) 與 [任務](docs/tracking/tasks.md)。依工作類型載入下列細則。
+
+重建規則：snapshot-v1 不做遷移與向下相容；權限相關改動不得放寬受眾、資料集讀者或 RLS（見 [ADR 0002](docs/adr/0002-five-layer-access-control-with-audience.md)）；改動查詢介面時須同步提供 Bloodhound 與 Charlotte 的改寫說明。
 
 | 細則 | 用途 |
 |---|---|

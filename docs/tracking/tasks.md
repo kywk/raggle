@@ -1,30 +1,38 @@
-# Dogstack 分工任務
+# 分工任務（重建版）
 
-DS-01 與 DS-02 已交付快照 v1、合成案例與 CI 匯出及驗證入口。重播步驟見[快照指南](../guides/snapshots.md)。任務可由同一位工程師或不同 Agent 承接。總指揮依交付物驗收、提供下一項所需的最小上下文。
+依[實作計畫](implementation-plan.md)。每項任務可交給單一 agent 執行；交付時附對應驗收編號、執行的測試命令與輸出摘要、未完成項。只用合成資料。
 
-| 任務 | 負責角色 | 前置／輸入 | 交付與完成條件 |
+## 已取代
+
+DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001](../adr/0001-rebuild-on-postgresql-entity-relation-model.md) 取代。其語意對照：DS-A1～A3 → DR-A1～A3；DS-A4 → DR-A4；DS-A5、A7 → DR-A5、A6；DS-A8（skill 版本）沿用 Corgi 分配機制，不在本表重做；DS-A9 屬各產品。
+
+## 任務
+
+| 任務 | 內容 | 前置 | 完成條件 |
 |---|---|---|---|
-| DS-01 | 契約設計 | 首個兩端消費案例、DS-A1 與 DS-A6 | 版本化 schema、兩份合成快照與預期查詢結果。兩端的真實用途能以相同格式表達。 |
-| DS-02 | CI 整合 | DS-01、固定來源版本 | 可由各服務重用的匯出及驗證入口。產物記錄來源、擷取器及缺口；格式驗證失敗可定位原因。 |
-| DS-03 | 索引與查詢 | DS-01 先以合成快照開工，與 DS-02 整合 | 完整匯入、歷史快照與消費端反查通過 DS-A1～A3。公開範例可在單次測試中重播。 |
-| DS-04 | CD 整合 | DS-03 與部署事件樣本 | 新版、並存、回滾與未收到快照均可重播。以 DS-A4 核對生效時間。 |
-| DS-05 | 整合驗收 | DS-02、DS-03、Bloodhound 掃描輸出 | 固定來源版本與人工標註逐筆比對。公開報告用合成案例，部署端證據與差異留在私有紀錄。 |
-| DS-06 | 存取與產品整合 | DS-03、部署端授權與資料來源 | 查詢入口驗證 DS-A5。儀表板消費端 接可探索操作，Charlotte 在 DS-04 完成後接事發版本查詢。 |
+| DR-01 骨架 | 建立 Python 3.12 套件結構、依賴（psycopg3、MCP SDK、pytest）、Flyway 設定、拋棄式 PostgreSQL 測試 fixture；移除 v1 程式與 fixtures | 無 | `pytest` 可起一個空 DB 並跑完 migration；v1 程式已刪除 |
+| DR-02 快照 schema | 定義快照 JSON schema（實體種類、關聯種類、證據、覆蓋缺口、audiences 與 effect 必填）＋驗證器＋合成快照（一個保戶網站前端、一個後端、一個內部服務） | DR-01 | 合成快照驗證通過；缺 audiences／effect、斷參照、未知 kind 各有可定位錯誤 |
+| DR-03 資料表與匯入 | Flyway migration（實體、關聯、快照、部署、資料集、消費系統）；原子匯入、冪等、衝突、預覽→正式 | DR-02 | DR-A2、DR-A3 測試通過 |
+| DR-04 部署解析 | 部署紀錄寫入、回滾區間、多版本候選、快照尚未就緒狀態 | DR-03 | DR-A4 測試通過 |
+| DR-05 存取控管 | 消費系統綁定、資料集×用途、受眾交集、即時重驗、`no_version` 一致回應、稽核紀錄；RLS policy 與非擁有者 role；CI 寫入 role | DR-03 | DR-A5、A6、A12 通過，含以不同 DB role 直接 SQL 的越權測試 |
+| DR-06 檢索 | search：pg_trgm＋keywords 精確比對＋排序；預留 embedding 欄位與 provider 介面（不啟用） | DR-05 | DR-A8：合成中文題組 Top-1 ≥ 90%，含兩字詞與同義詞 |
+| DR-07 關聯查詢 | get、graph（方向、深度上限、循環停止、停止理由、覆蓋缺口）、錯誤碼 → 符號 → 證據 → 操作 | DR-05 | DR-A1、A9、A10 通過 |
+| DR-08 CLI | `search`、`get`、`graph`、`resolve-deployment`、`import`、`promote`、`export-catalog`；輸出 JSON | DR-06、DR-07 | 各子命令以主接縫測試覆蓋 |
+| DR-09 MCP | Streamable HTTP＋stdio；bearer 驗證；Corgi 授權 metadata → 讀者身分；過期拒絕 | DR-08 | DR-A11 通過；轉接層測試涵蓋參數對應 |
+| DR-10 目錄包匯出 | 依消費系統受眾上限產出目錄包 v1（規格權威定義）；決定性排序與 digest | DR-06、DR-07 | DR-A7 通過；同輸入兩次輸出 digest 相同 |
+| DR-11 Nuxt 擷取器 | 掃頁面宣告（名稱、用途、同義詞、受眾、必要角色、kind）、路由樣板、API 呼叫讀寫分類、路徑前綴對照設定、feature→operation `uses` | DR-02 | 合成 Nuxt fixture 產出與預期快照一致；無法解析的呼叫記為覆蓋缺口 |
+| DR-12 Spring 擷取器 | 讀 OpenAPI JSON（操作、參數、回應欄位型別、summary）＋掃程式標註判讀寫與受眾；人工覆寫清單 | DR-02 | 合成 Spring fixture 產出與預期快照一致；以 POST 實作的查詢可由覆寫清單標為 read |
+| DR-13 Skill | 撰寫 agent skill：辨識 repo 類型→選擇或產生擷取設定→產出快照→驗證→預覽匯入→回報覆蓋缺口；附兩個擷取器的使用範例 | DR-09、DR-11、DR-12 | 由 agent 依 skill 對一個未見過的合成 repo 完成預覽匯入 |
+| DR-14 遷移說明 | 為 Bloodhound、Charlotte 撰寫 client library 使用與改寫說明（取代快照檔直讀與 Locator） | DR-07 | 兩個 repo 的改寫任務可直接引用 |
+| DR-15 驗證命令 | 補 `.agent-rules/verification.md` 的可重播驗證命令與 `.agent-rules/tracking.md` 追蹤方式 | DR-08 | 新加入的 agent 可依文件重播 DR-A1～A12 |
 
-實作人交付時附對應驗收編號、快照版本、可重播步驟與差異。仍待驗證的項目保留狀態，供下一位接手。
+## 平行化
 
-## 整合紀錄
+- DR-11、DR-12 只依賴 DR-02，可與 DR-03～DR-09 平行。
+- DR-06 與 DR-07 可平行。
+- Bloodhound、Charlotte 改寫在 DR-14 後由各 repo 任務表承接。
 
-DS-03、DS-04 與 DS-06 的共用索引元件已合併，21 項測試涵蓋快照發布、事發版本及可見範圍。產品端的資料授權仍須各自驗收。部署端自行保存 DS-05 的對照與覆蓋缺口。
+## 待部署端決定
 
-## Corgi 整合
-
-| 任務 | 負責角色 | 前置／輸入 | 本機交付 | 待站點驗收 |
-|---|---|---|---|---|
-| DS-07 | 部署整合與資料擁有者 | 三個產品的知識來源與身分需求 | 合成共讀矩陣、租戶與 Project 對照、CI 預設身分規則。 | 擁有者核准正式共讀、租戶拓撲及 CI 身分。 |
-| DS-08 | 索引與授權 | DS-07、既有來源存取政策 | 三租戶通過 DS-A7 的同查詢、直接參照、補查和撤權。 | 接上即時來源權限並重播。 |
-| DS-09 | Skill 維護者與產品整合 | 共用 Skill 來源、各 Project 發布設定 | DS-A8 合成版本與 Charlotte 獨立回退紀錄。 | 核對實際分配、Worker 成品、升版和回復。 |
-| DS-10 | 跨產品 QA | DS-08、DS-09、三產品背景任務測試 | DS-A9 三組合成宿主的重送、重啟、晚到、撤權及離線。 | PM 執行完整整合。正式案例由各部署端驗收。 |
-| DS-11 | 效能與部署評估 | 各產品代表性工作量、目標硬體與部署方門檻 | Bloodhound JVM 與擷取、Charlotte 調查、索引匯入與查詢，以及 LADDI Python 的合成基準。 | 補站點等待時間、乾淨主機與門檻，評估 LADDI 是否需要 Go 對照。 |
-
-預期與實際結果、量測口徑及產品相依見 [DS-07～11 本機交接](handoff/corgi-ds07-11.md)。
+- 正式 PostgreSQL 與 Flyway 執行位置、CI 寫入 role 的發放方式。
+- 資料集負責人、消費系統綁定與受眾上限的正式設定與審核者。

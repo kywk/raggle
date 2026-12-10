@@ -1,34 +1,75 @@
-# 證據如何從服務建置走到產品查詢
+# Dogstack 架構：知識如何從服務建置走到消費系統
+
+需求見[規格](../requirements/spec.md)，決策見 [ADR 0001](../adr/0001-rebuild-on-postgresql-entity-relation-model.md)、[ADR 0002](../adr/0002-five-layer-access-control-with-audience.md)，用語見 [GLOSSARY](../../GLOSSARY.md)。
 
 ```mermaid
 flowchart LR
-    R[服務程式碼與契約] --> CI[各服務 CI 擷取器]
-    CI --> V[驗證快照與證據格式]
-    V --> S[(不可變服務快照)]
-    CD[部署與回滾事件] --> D[(環境與生效區間)]
-    S --> Q[依身分與版本查詢]
-    D --> Q
-    Q --> B[Bloodhound 影響路徑]
-    Q --> L[儀表板消費端 操作目錄]
-    Q --> C[Charlotte 事發版本]
+    subgraph 服務 repo
+      SRC[程式碼與設定] --> EX[擷取器<br/>外部產出者]
+    end
+    EX --> VAL[快照驗證]
+    VAL -->|CI 寫入身分<br/>只寫自己的資料集| IMP[匯入器<br/>單一交易發布]
+    CD[部署與回滾事件] --> IMP
+    IMP --> PG[(PostgreSQL<br/>實體＋關聯<br/>pg_trgm / pgvector 預留<br/>RLS)]
+    PG --> LIB[client library<br/>唯一查詢實作]
+    LIB --> CLI[CLI<br/>人與 CI]
+    LIB --> MCP[MCP<br/>Streamable HTTP / stdio]
+    LIB --> EXP[目錄包匯出器]
+    MCP -->|Corgi 工具授權| AG[Charlotte / Bloodhound / 其他 agent]
+    EXP -->|MR 審核| BUN[消費系統執行期<br/>只讀目錄包]
 ```
 
-## 第一版交換邊界
+## 元件
 
-| 契約 | 最少資訊 | 關鍵語意 |
+| 元件 | 職責 | 不負責 |
 |---|---|---|
-| Snapshot | 格式版本、服務、repo、commit、擷取器版本、設定摘要、內容摘要 | 每份描述單一服務的完整結果。擷取方式改變可產生新快照，部署事件另指向對應產物。 |
-| Operation / field | 提供者、協定、版本、方法與路由樣式或操作名、輸入／輸出、結構化欄位路徑 | 路由參數值正規化。展開、欄位投影及呼叫點參數附在使用證據上。不同環境別名由部署端解析。 |
-| Relation / evidence | 起點、終點、關係類型、來源版本、定位、擷取方法及覆蓋缺口 | 區分呼叫、讀取、轉傳、衍生及驗證。同一操作可有多個使用位置；保留每個位置。 |
-| Deployment | 環境、服務、發布識別、產物、快照參照、生效與結束時間、選用實例識別 | 回滾建立新生效區間。當下或歷史部署透過區間解析。 |
-| Query | 讀者、用途、服務或操作、版本選擇（commit／部署時間） | 回應附實際選到的快照與來源。無對應版本、無覆蓋、已驗證無相依是三種不同結果。 |
+| 擷取器 | 從單一 repo 的固定 commit 產生快照 JSON；回報覆蓋缺口 | 寫資料庫、權限判斷 |
+| 快照驗證 | JSON schema、參照完整性、受眾與 effect 必填檢查 | 語意正確性（由服務維護者負責） |
+| 匯入器 | 原子發布、冪等、衝突拒絕、預覽／正式狀態、部署紀錄 | 跨資料集寫入 |
+| PostgreSQL | 儲存、檢索索引、RLS 強制資料集與受眾 | 終端使用者角色 |
+| client library | 查詢語意（search / get / graph / resolve_deployment / export_catalog）、應用層權限、稽核紀錄 | 呼叫業務 API |
+| CLI / MCP | 參數轉換、身分建立（CLI 用設定身分，MCP 用 Corgi 授權 metadata） | 任何查詢邏輯 |
+| 目錄包匯出器 | 依消費系統受眾上限，從正式快照產出決定性目錄包 | 審核（由消費系統 MR 負責） |
+| Skill | 指導 AI agent 產生、驗證、預覽匯入快照 | 自動發布正式快照 |
 
-部署流程先驗證整份快照，再發布可供讀取的版本。部署事件先於快照抵達時，可保留待配對的產物識別，查詢顯示證據尚未就緒。私有擷取器可把專有協定轉成同一格式；公開測試只依賴合成服務。儲存引擎和同步傳輸方式保留至試作比較，驗收以外部可觀察行為為準。
+## 資料模型
 
-第一版 SQLite 實作的匯入、授權查詢和部署解析範例見 [SQLite 快照索引與授權查詢](../guides/snapshot-index.md)。
+統一實體表以 `(snapshot, kind, id)` 識別，`kind` 為 `feature`、`operation`、`schema_field`、`symbol`、`error_code`；`service`、`snapshot`、`deployment`、`dataset` 為獨立控制表。每個實體帶：
 
-## 跨產品共讀與 Corgi
+- 所屬資料集、快照
+- `title`、`summary`、`keywords[]`（pg_trgm 索引；兩字詞以 `keywords` 精確比對補足）
+- `audiences[]`、`required_roles[]`（feature 與 operation 必填 audiences）
+- 種類專屬屬性（operation 的 method、route、effect、params；feature 的 url_template、kind）
+- 預留 embedding 欄位（v1 不寫入）
 
-產品後端驗證使用者，建立租戶、Project 與 Workspace 範圍。Dogstack 的 `knowledge_access` 將資料集核准矩陣與產品即時來源政策接進 `SnapshotIndex.query`。資料集以精確快照參照、服務與 repo 核對來源。搜尋、補查和快取參照都經同一入口授權。
+關聯表保存起點、終點、關聯種類、方向、欄位路徑與證據（檔案、行號或符號、擷取方法、投影、別名）。覆蓋缺口以實體或快照層級記錄。
 
-Corgi 依 Agent 分配保存任務的 Skill 設定。Worker 用實際指派的 ID 解析不可變成品，重播記錄保留 Skill 與快照的參照和摘要。產品保存原始送件、來源修訂及結果，取用前重驗領域權限及原始證據。各產品可依同一套快照授權執行確定性重播。[Corgi 接線與重播指南](../guides/corgi-replay.md)
+識別規則與目錄包格式以[規格](../requirements/spec.md#目錄包-v1權威定義)為準。
+
+## 存取控管落點
+
+| 層 | 落點 |
+|---|---|
+| L1 消費系統綁定 | 設定檔（MR 審核）→ client library 建立讀者身分；MCP 由 Corgi 授權 metadata 建立 |
+| L2 資料集 × 用途 | client library 檢查＋RLS policy |
+| L3 受眾 | client library 過濾＋RLS policy；匯出器只取交集 |
+| L4 即時重驗 | 每次查詢重讀權限設定；無權限回 `no_version`；快取參照重驗 |
+| L5 RLS | 應用連線使用非擁有者 role，以 session 變數帶入消費系統、用途、受眾上限 |
+
+寫入：每個服務的 CI role 只對自己的資料集有 INSERT；正式化（preview → release）由同一身分在合併後執行。
+
+## 版本與部署
+
+- 快照不可變；同一服務可同時有多個預覽快照與一個「最新正式快照」。
+- 部署紀錄保存環境、服務、產物、快照參照、生效與結束時間、可選實例識別；回滾新增區間。
+- 版本選擇：明確快照、最新正式、或「環境＋時間」解析。
+
+## 擷取器外部化
+
+Dogstack 核心只依賴 Python 與 PostgreSQL。參考擷取器（Nuxt、Spring）放在本 repo 的擷取器目錄，使用各自的執行環境，只用合成 fixtures 測試；各服務的真實設定（路徑前綴對照、讀寫覆寫清單）留在該服務 repo，產物留在 `local/` 或由 CI 直接上傳。
+
+## 與 Corgi 的關係
+
+- 需要即時檢索的 agent：Corgi 以工具綁定接 Dogstack MCP（Streamable HTTP），每次呼叫帶單次授權 metadata。
+- 面向終端使用者的低延遲產品：不在執行期查 Dogstack，改用目錄包。
+- Corgi 只授權工具呼叫；知識可見範圍永遠由 Dogstack 的五層控管決定。
