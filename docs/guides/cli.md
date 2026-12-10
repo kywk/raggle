@@ -1,0 +1,56 @@
+# Dogstack CLI
+
+在專案根目錄執行 `uv sync --locked`，再以 `uv run --locked dogstack --help` 查看子命令。已安裝套件的 Python 環境也可執行 `python -m dogstack`。
+
+## 連線與讀者身分
+
+由部署端設定 `DOGSTACK_DSN`。也可在子命令前傳入 `--dsn`。查詢使用所屬消費系統的資料庫登入角色。匯入與正式化使用已登記給該服務的 CI 登入角色。[資料庫角色設定](store.md#配置資料庫角色)
+
+| 查詢參數 | 環境變數 | 內容 |
+|---|---|---|
+| `--consumer` | `DOGSTACK_CONSUMER` | 消費系統 |
+| `--purpose` | `DOGSTACK_PURPOSE` | 已獲資料集授權的用途 |
+| `--user-id` | `DOGSTACK_USER_ID` | 讀者識別 |
+| `--project` | `DOGSTACK_PROJECT` | Corgi Project |
+| `--workspace` | `DOGSTACK_WORKSPACE` | Corgi Workspace |
+| `--task-id` | `DOGSTACK_TASK_ID` | 選填的稽核任務識別 |
+| `--expires-at` | `DOGSTACK_EXPIRES_AT` | 選填的授權期限，使用含時區的 ISO 8601 |
+
+命令列值優先。每次查詢由 client library 重驗權限並寫入稽核。stdout 輸出一筆 JSON，查詢狀態照原值呈現，包含資源無法取得時的 `no_version`。執行錯誤以 JSON 寫入 stderr 並傳回結束碼 1。參數解析錯誤以 argparse 用法訊息回報，結束碼為 2。
+
+## 匯入及正式化
+
+以合成後端快照為例。服務與資料集須已登記。
+
+```sh
+uv run --locked dogstack import fixtures/demo-claims-api.snapshot.json
+uv run --locked dogstack promote --service demo-claims-api \
+  --commit 2222222222222222222222222222222222222222
+```
+
+`import` 建立預覽快照，重送相同內容會取得相同參照。兩個命令成功皆回傳 `{"status":"complete","snapshot":…}`。快照無法取得時，`promote` 回傳 `{"status":"no_version","snapshot":null}`。
+
+## 查詢
+
+以下範例假設讀者身分已設定，且已取得合成資料集的讀取授權。版本預設使用最新正式快照，也可用 `--commit` 指定已知版本。
+
+```sh
+uv run --locked dogstack search 理賠 --kind operation --service demo-claims-api
+uv run --locked dogstack get --service demo-claims-api --kind operation \
+  --id 'demo-claims-api:POST /demo/claims/search'
+```
+
+Bloodhound 可用 `get` 取得操作及證據，再走訪使用這項操作的功能與呼叫端。追蹤欄位時加上 `--field-path`，並讀取 `paths[].stop_reason` 及 `coverage_gaps`。[Bloodhound 的 client library 改寫方式](store.md#bloodhound)
+
+```sh
+uv run --locked dogstack graph --service demo-claims-api --kind operation \
+  --id 'demo-claims-api:POST /demo/claims/search' --direction incoming \
+  --relation-kind uses --relation-kind call --max-depth 2
+```
+
+Charlotte 可用 `resolve-deployment` 解析事發版本。多個版本並存時，使用選填的 `--instance` 或 `--artifact` 縮小候選範圍。取得 commit 後，用 `get --kind symbol --symbol <堆疊符號> --commit <commit>` 查詢證據，由 client library 的 `locate_error` 處理錯誤碼定位。[Charlotte 的 client library 改寫方式](store.md#charlotte)
+
+```sh
+uv run --locked dogstack resolve-deployment --environment demo-stage \
+  --service demo-claims-api --at 2025-01-01T08:00:00+08:00
+```

@@ -1,0 +1,164 @@
+"""Command-line adapter for the Dogstack client library."""
+
+import argparse
+import json
+import os
+import sys
+from dataclasses import asdict
+from datetime import datetime
+from pathlib import Path
+
+import psycopg
+
+from dogstack.access import ReaderIdentity
+from dogstack.deployment import resolve_deployment
+from dogstack.graph import graph
+from dogstack.read import get
+from dogstack.search import search
+from dogstack.snapshot import read_json
+from dogstack.store import import_snapshot, promote_snapshot
+
+
+def _timestamp(value: str) -> datetime:
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("expected an ISO 8601 timestamp with a timezone") from error
+    if timestamp.utcoffset() is None:
+        raise argparse.ArgumentTypeError("expected an ISO 8601 timestamp with a timezone")
+    return timestamp
+
+
+def _reader_options() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(add_help=False)
+    for flag in ("consumer", "purpose", "user-id", "project", "workspace"):
+        env = f"DOGSTACK_{flag.upper().replace('-', '_')}"
+        default = os.environ.get(env) or None
+        parser.add_argument(f"--{flag}", default=default, required=default is None, help=f"Defaults to {env}")
+    parser.add_argument("--task-id", default=os.environ.get("DOGSTACK_TASK_ID"), help="Defaults to DOGSTACK_TASK_ID")
+    parser.add_argument(
+        "--expires-at", type=_timestamp, default=os.environ.get("DOGSTACK_EXPIRES_AT") or None,
+        help="ISO 8601 with timezone. Defaults to DOGSTACK_EXPIRES_AT",
+    )
+    return parser
+
+
+def _reader(args: argparse.Namespace) -> ReaderIdentity:
+    return ReaderIdentity(
+        consumer=args.consumer, purpose=args.purpose, user_id=args.user_id,
+        project=args.project, workspace=args.workspace, task_id=args.task_id, expires_at=args.expires_at,
+    )
+
+
+def _search(connection, args):
+    return search(
+        connection, _reader(args), text=args.text, kind=args.kind, service=args.service,
+        commit=args.commit, limit=args.limit,
+    )
+
+
+def _get(connection, args):
+    return get(
+        connection, _reader(args), service=args.service, kind=args.kind, entity_id=args.id,
+        commit=args.commit, symbol=args.symbol,
+    )
+
+
+def _graph(connection, args):
+    return graph(
+        connection, _reader(args), service=args.service, kind=args.kind, entity_id=args.id,
+        commit=args.commit, relation_kinds=args.relation_kind, direction=args.direction,
+        max_depth=args.max_depth, field_path=args.field_path,
+    )
+
+
+def _resolve_deployment(connection, args):
+    return resolve_deployment(
+        connection, _reader(args), environment=args.environment, service=args.service, at=args.at,
+        instance=args.instance, artifact=args.artifact,
+    )
+
+
+def _import_snapshot(connection, args):
+    snapshot = import_snapshot(connection, read_json(args.snapshot))
+    return {"status": "complete", "snapshot": snapshot}
+
+
+def _promote_snapshot(connection, args):
+    snapshot = promote_snapshot(connection, args.service, args.commit)
+    return {"status": "complete" if snapshot is not None else "no_version", "snapshot": snapshot}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="dogstack", description="Query and publish Dogstack knowledge")
+    parser.add_argument("--dsn", default=os.environ.get("DOGSTACK_DSN"), help="Defaults to DOGSTACK_DSN")
+    commands = parser.add_subparsers(dest="command", required=True)
+    reader = _reader_options()
+
+    command = commands.add_parser("search", parents=[reader], help="Search visible entities")
+    command.add_argument("text")
+    command.add_argument("--kind")
+    command.add_argument("--service")
+    command.add_argument("--commit")
+    command.add_argument("--limit", type=int, default=20)
+    command.set_defaults(run=_search)
+
+    command = commands.add_parser("get", parents=[reader], help="Look up an entity with its evidence")
+    command.add_argument("--service", required=True)
+    command.add_argument("--kind", required=True)
+    command.add_argument("--commit")
+    selector = command.add_mutually_exclusive_group(required=True)
+    selector.add_argument("--id")
+    selector.add_argument("--symbol", help="Exact stack symbol for --kind symbol")
+    command.set_defaults(run=_get)
+
+    command = commands.add_parser("graph", parents=[reader], help="Traverse visible relations")
+    command.add_argument("--service", required=True)
+    command.add_argument("--kind", required=True)
+    command.add_argument("--id", required=True)
+    command.add_argument("--commit")
+    command.add_argument("--relation-kind", action="append", help="Repeat to select multiple relation kinds")
+    command.add_argument("--direction", choices=("incoming", "outgoing", "both"), default="outgoing")
+    command.add_argument("--max-depth", type=int, default=1)
+    command.add_argument("--field-path")
+    command.set_defaults(run=_graph)
+
+    command = commands.add_parser("resolve-deployment", parents=[reader], help="Resolve active snapshot versions")
+    command.add_argument("--environment", required=True)
+    command.add_argument("--service", required=True)
+    command.add_argument("--at", required=True, type=_timestamp, help="ISO 8601 with timezone")
+    command.add_argument("--instance")
+    command.add_argument("--artifact")
+    command.set_defaults(run=_resolve_deployment)
+
+    command = commands.add_parser("import", help="Import a preview snapshot as its service CI role")
+    command.add_argument("snapshot", type=Path)
+    command.set_defaults(run=_import_snapshot)
+
+    command = commands.add_parser("promote", help="Release a preview snapshot as its service CI role")
+    command.add_argument("--service", required=True)
+    command.add_argument("--commit", required=True)
+    command.set_defaults(run=_promote_snapshot)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not args.dsn:
+        parser.error("set DOGSTACK_DSN or provide --dsn")
+
+    try:
+        with psycopg.connect(args.dsn) as connection:
+            result = args.run(connection, args)
+    except psycopg.errors.InsufficientPrivilege:
+        error = {"error": "permission_denied", "message": "database role lacks permission"}
+    except psycopg.Error as exception:
+        error = {"error": "database_error", "message": "database operation failed", "sqlstate": exception.sqlstate}
+    except (OSError, ValueError) as exception:
+        error = {"error": "invalid_input", "message": str(exception)}
+    else:
+        print(json.dumps(result, default=asdict, ensure_ascii=False))
+        return 0
+    print(json.dumps(error, ensure_ascii=False), file=sys.stderr)
+    return 1
