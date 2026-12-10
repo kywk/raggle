@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 import psycopg
+from psycopg import connect
 
 from dogstack.access import ReaderIdentity
 from dogstack.catalog import export_catalog
@@ -157,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("set DOGSTACK_DSN or provide --dsn")
 
     try:
-        with psycopg.connect(args.dsn) as connection:
+        with connect(args.dsn) as connection:
             result = args.run(connection, args)
     except psycopg.errors.InsufficientPrivilege:
         error = {"error": "permission_denied", "message": "database role lacks permission"}
