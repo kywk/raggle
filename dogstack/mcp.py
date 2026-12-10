@@ -59,6 +59,8 @@ def _run_query(dsn, reader, query, arguments):
             result = query(connection, reader, **arguments)
     except psycopg.Error:
         raise RuntimeError("Dogstack database operation failed") from None
+    if isinstance(result, deployment.DeploymentResolution):
+        return result.to_json_dict()
     return result if isinstance(result, dict) else asdict(result)
 
 
@@ -130,7 +132,7 @@ def _server(
         ctx: Context, environment: str, service: str, at: datetime,
         instance: str | None = None, artifact: str | None = None,
     ) -> dict[str, Any]:
-        """Resolve the deployed snapshot at a timestamp with timezone in the given environment."""
+        """Resolve versions at a timezone-aware timestamp with deployment and snapshot metadata."""
         return await execute(
             ctx, deployment.resolve_deployment, environment=environment, service=service, at=at,
             instance=instance, artifact=artifact,

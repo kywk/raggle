@@ -3,7 +3,7 @@
 | 舊入口 | PostgreSQL client library |
 |---|---|
 | Bloodhound 直接讀快照 JSON、`scope.json` | 擷取器以 `snapshot-v2` 交付合成快照，`bloodhound_report` 與分析器用 `dogstack.read.get`、`dogstack.graph.graph` 查詢 |
-| Charlotte `SnapshotIndex`、接受部署清單的 `resolve_deployment` | `DogstackResolver` 用 `dogstack.deployment.resolve_deployment` 查已登記的部署紀錄並取得 `SnapshotRef` |
+| Charlotte `SnapshotIndex`、接受部署清單的 `resolve_deployment`、直接查詢部署與快照表 | `DogstackResolver` 用 `dogstack.deployment.resolve_deployment` 取得部署區間、標籤、`SnapshotRef` 與快照中繼資料 |
 | Charlotte `Locator` | 錯誤碼用 `dogstack.graph.locate_error`，堆疊符號用 `dogstack.read.get` |
 
 ## 登記並匯入合成資料集
@@ -42,7 +42,7 @@ INSERT INTO dataset_reader (dataset_id, consumer_id, purpose) VALUES
 
 本例授權 Bloodhound 跨兩個資料集追蹤欄位，Charlotte 只讀 `demo-diagnosis`。各產品的整合測試應依案例所需登記資料集與用途。使用服務自己的 CI 登入角色驗證、匯入及正式化快照。`import_snapshot` 內建格式與參照驗證，兩個消費系統的 CLI 驗收使用 DR-08 的命令。[快照格式與驗證](snapshots.md)
 
-設定下列範例所用的三個 CI 連線環境變數，對應前述 `demo_api_ci`、`demo_web_ci`、`demo_review_ci`。Charlotte 的合成部署紀錄以 `demo-claims-review` 示範並存、待正式化與回滾。
+先套用 Flyway `V5__deployment_release_label.sql`，再更新伺服器與 client library。設定下列範例所用的三個 CI 連線環境變數，對應前述 `demo_api_ci`、`demo_web_ci`、`demo_review_ci`。Charlotte 的合成部署紀錄以 `demo-claims-review` 示範並存、待正式化與回滾。部署流程有發布標籤時，傳入 `record_deployment(release=...)`。
 
 ```python
 from datetime import UTC, datetime
@@ -74,15 +74,15 @@ for service, dsn in fixtures.items():
             target = {"service": service, "environment": "demo-stage"}
             record_deployment(
                 connection, **target, artifact="demo-stable", commit=ref.commit,
-                instance="one", started_at=first, ended_at=cutover,
+                instance="one", started_at=first, ended_at=cutover, release="demo-v1",
             )
             record_deployment(
                 connection, **target, artifact="demo-next", commit=next_ref.commit,
-                instance="two", started_at=rollout, ended_at=rollback,
+                instance="two", started_at=rollout, ended_at=rollback, release="demo-v2",
             )
             record_deployment(
                 connection, **target, artifact="demo-stable", commit=ref.commit,
-                instance="two", started_at=rollback,
+                instance="two", started_at=rollback, release="demo-v1",
             )
 ```
 
@@ -123,6 +123,8 @@ Bloodhound 用 `demo_bh_reader` 連線，指定 `demo-bloodhound` 與 `impact-an
 
 **BH-12 影響查詢。** 從 `bloodhound_report` adapter 與分析器移除快照 JSON、`scope.json` 與舊索引讀取。先取起點操作，已知版本時傳入完整 commit，省略時取最新正式快照。後續用同一個 commit 查呼叫方或欄位消費者。若輸入是文字，可先用 `search` 指定 `kind="operation"`，取得操作 ID 及 `snapshot.commit`。跨服務節點使用各服務最新正式快照，報告應保留節點的 `ref.snapshot` 與關聯的 `snapshot`，供重驗及重播。[文字檢索](search.md)
 
+影響報告若以環境與事發時間為輸入，可依下方 CH-11 解析起點服務，將 `snapshot.commit` 傳入 `get` 或 `graph`。
+
 ```python
 from dogstack.graph import graph
 from dogstack.read import get
@@ -155,13 +157,15 @@ if operation.status == "complete":
 
 **CH-10 合成資料。** 把 C1–C9 的快照、部署區間、符號、錯誤碼、關聯與證據放入合成資料集，依前面的範例登記 Charlotte、用途與資料集讀者。CLI 以 `import`、`promote` 發布快照，`resolve-deployment` 驗證 C4 回滾與並存。C1 可由已知錯誤碼實體 ID 用 `graph` 查入向 `raises`，再以命中的符號查出向 `implements` 和 `defined_in`。Python client 的 `locate_error` 可直接用錯誤碼值完成定位。部署紀錄由寫入端用 `record_deployment` 登記。
 
-**CH-11 事發版本。** `DogstackResolver` 傳入環境、服務、含時區的事發時間，以及觀測資料中已確認的 `instance` 或 `artifact`。有效區間為 `[started_at, ended_at)`，`ended_at` 留空時持續生效。回滾新增一段指向舊 commit 的區間。`DeploymentResolution` 的每個候選含 `commit`、`artifacts` 與 `snapshot`。可用的 `SnapshotRef` 包含 `service`、`commit`、`snapshot_id`、`content_digest`。
+**CH-11 事發版本。** `DogstackResolver` 傳入環境、服務、含時區的事發時間，以及觀測資料中已確認的 `instance` 或 `artifact`。用 `DeploymentResolution.candidates` 取代直接讀取部署與快照表的 RLS 查詢。每筆候選對應一筆部署紀錄，提供 `started_at`、`ended_at`、`instance`、`artifact` 及 `release`。有效區間為 `[started_at, ended_at)`，`ended_at` 為空值時持續生效。未填的 `instance` 或 `release` 為空值，回滾新增一段指向舊 commit 的區間。`artifacts` 仍列出該 commit 在本次查詢命中的產物，可用 `artifact` 取得該筆部署的產物。
+
+候選的 `snapshot` 提供既有的 `SnapshotRef`。`snapshot_metadata` 提供 `service`、`repo`、`commit`、`snapshot_ref`、`content_digest` 和 `extractor` 的 `name`、`version`。`snapshot_ref` 採用與目錄包一致的 commit 表示法。快照待就緒時，`snapshot` 與 `snapshot_metadata` 都是 `None`。Python 的區間時間為含時區的 UTC `datetime`，CLI 和 MCP 的 JSON 以 ISO 8601 字串表示，空值為 `null`。每次解析都會重驗權限並寫入稽核。
 
 | `status` | 轉接層處理 | 合成重播（UTC） |
 |---|---|---|
-| `complete` | 使用唯一候選的 `snapshot`，後續查詢固定該 commit。 | 2026-01-01 選到初版；01-04 回滾後仍選初版。 |
+| `complete` | 所有候選對應同一個已正式化的 commit。以 `snapshot.commit` 固定後續查詢，部署細節取自各筆候選。 | 2026-01-01 選到初版，01-04 回滾後仍選初版。 |
 | `ambiguous_version` | 傳回候選及 `reason`；補上實例或產物識別後重查。 | 01-02 兩版並存，`reason` 為 `multiple_active_versions`。 |
-| `snapshot_not_ready` | 呈現該版本快照待就緒，待正式化後用相同條件重查。 | 01-02 指定 `instance="two"`；候選有 commit，`snapshot` 為 `None`。 |
+| `snapshot_not_ready` | 呈現該版本快照待就緒，待正式化後用相同條件重查。 | 01-02 指定 `instance="two"` 時，可取得部署區間及 commit，快照欄位為 `None`。 |
 | `no_version` | 統一回報無可用版本，不使用預設最新版本繼續調查。 | 指定未命中的實例或事發時間，或該讀者無權讀取。 |
 
 **CH-12 錯誤碼與堆疊定位。** 移除 `Locator` 型別、設定與 fixtures 的定位段落。使用事發版本查詢，從 `raises` 關聯的來源找拋出錯誤的符號與證據，從該路徑中的 `implements` 找可能拋出錯誤的操作，從 `defined_in` 或節點的 `evidence` 取得原始碼位置。只有堆疊符號時，使用 `get(kind="symbol", symbol=...)` 精確比對符號屬性。
@@ -178,8 +182,8 @@ resolution = resolve_deployment(
     at=datetime(2026, 1, 4, tzinfo=UTC),
 )
 if resolution.status == "complete":
-    snapshot = resolution.candidates[0].snapshot
-    version = {"service": snapshot.service, "commit": snapshot.commit}
+    metadata = resolution.candidates[0].snapshot_metadata
+    version = {"service": metadata.service, "commit": metadata.commit}
     location = locate_error(connection, reader, **version, code="DEMO_CLAIM_NOT_FOUND")
     stack = get(
         connection, reader, **version, kind="symbol", symbol="demo.ReviewController#getSummary",

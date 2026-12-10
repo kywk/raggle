@@ -48,7 +48,7 @@ uv run --locked dogstack graph --service demo-claims-api --kind operation \
   --relation-kind uses --relation-kind call --max-depth 2
 ```
 
-Charlotte 可用 `resolve-deployment` 解析事發版本。多個版本並存時，使用選填的 `--instance` 或 `--artifact` 縮小候選範圍。取得 commit 後，用 `get --kind symbol --symbol <堆疊符號> --commit <commit>` 查詢證據，由 client library 的 `locate_error` 處理錯誤碼定位。[Charlotte 的 client library 改寫方式](store.md#charlotte)
+Charlotte 可用 `resolve-deployment` 解析事發版本。每筆候選帶有部署區間、實例、產物、選填的發布標籤及快照中繼資料。多個版本並存時，使用選填的 `--instance` 或 `--artifact` 縮小候選範圍。取得 commit 後，用 `get --kind symbol --symbol <堆疊符號> --commit <commit>` 查詢證據，由 client library 的 `locate_error` 處理錯誤碼定位。[Charlotte 的 client library 改寫方式](consumer-migration.md#charlotte)
 
 ```sh
 uv run --locked dogstack resolve-deployment --environment demo-stage \

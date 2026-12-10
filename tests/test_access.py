@@ -182,6 +182,7 @@ def test_ci_own_writes_succeed_and_direct_sql_cannot_write_elsewhere(db_dsn, rol
         end = started.replace(day=2)
         own_deployment = record_deployment(
             ci, environment="demo-stage", service=own.service, artifact="demo", commit=own.commit, started_at=started,
+            release="demo-v1",
         )
         assert end_deployment(ci, own_deployment, end)
         assert end_deployment(ci, own_deployment, end)

@@ -30,4 +30,4 @@ Bearer 驗證失敗回 HTTP 401，稽核不採記未驗證的身分。授權缺�
 | `resolve_deployment` | `environment`、`service`、含時區的 `at`，選填 `instance`、`artifact` |
 | `export_catalog` | 使用伺服器設定的消費系統及用途 |
 
-Bloodhound 先用 `search` 取得操作 ID 與 commit，再用 `get` 取證據並以 `graph` 追蹤使用端、呼叫端與欄位路徑。Charlotte 先用 `resolve_deployment` 取得事發版本，再以 `get` 對該 commit 查出 `error_code` 或精確堆疊符號。[消費系統的 client library 改寫方式](consumer-migration.md)
+Bloodhound 先用 `search` 取得操作 ID 與 commit，再用 `get` 取證據並以 `graph` 追蹤使用端、呼叫端與欄位路徑。Charlotte 先用 `resolve_deployment` 取得事發版本。每筆候選提供部署區間、實例、產物、選填的發布標籤及快照中繼資料。再以 `get` 對該 commit 查出 `error_code` 或精確堆疊符號。[消費系統的 client library 改寫方式](consumer-migration.md)
