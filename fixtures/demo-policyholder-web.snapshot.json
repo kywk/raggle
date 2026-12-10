@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "service": "demo-policyholder-web",
+  "repo": "https://example.invalid/demo-policyholder-web",
+  "commit": "1111111111111111111111111111111111111111",
+  "extractor": {"name": "demo-nuxt", "version": "1.0.0"},
+  "config_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "entities": [
+    {
+      "kind": "feature",
+      "id": "demo-policyholder-web:feature/claim-list",
+      "title": "理賠進度",
+      "summary": "查看已送件案件的進度。",
+      "keywords": ["理賠", "案件", "理賠進度"],
+      "audiences": ["policyholder"],
+      "required_roles": [],
+      "url_template": "/demo/claims",
+      "feature_kind": "navigate",
+      "params": [],
+      "evidence_ids": ["claim-list-view"]
+    },
+    {
+      "kind": "feature",
+      "id": "demo-policyholder-web:feature/claim-detail",
+      "title": "理賠案件詳情",
+      "summary": "查看選取案件的進度與摘要。",
+      "keywords": ["進度", "理賠詳情"],
+      "audiences": ["policyholder"],
+      "required_roles": [],
+      "url_template": "/demo/claims/{claimId}",
+      "feature_kind": "navigate",
+      "params": [{"name": "claimId", "source": "user_select:demo-claims-api:POST /demo/claims/search#items[].claimId"}],
+      "evidence_ids": ["claim-detail-view"]
+    },
+    {
+      "kind": "feature",
+      "id": "demo-policyholder-web:feature/claim-note",
+      "title": "新增案件備註",
+      "summary": "前往填寫案件備註的交易入口。",
+      "keywords": ["備註", "補件"],
+      "audiences": ["policyholder"],
+      "required_roles": [],
+      "url_template": "/demo/claims/{claimId}/note",
+      "feature_kind": "transactional_entry",
+      "params": [{"name": "claimId", "source": "user_select:demo-claims-api:POST /demo/claims/search#items[].claimId"}],
+      "evidence_ids": ["claim-note-view"]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "uses",
+      "source": {"kind": "feature", "id": "demo-policyholder-web:feature/claim-list"},
+      "target": {"kind": "operation", "id": "demo-claims-api:POST /demo/claims/search", "service": "demo-claims-api"},
+      "evidence_ids": ["claim-list-call"]
+    },
+    {
+      "kind": "uses",
+      "source": {"kind": "feature", "id": "demo-policyholder-web:feature/claim-note"},
+      "target": {"kind": "operation", "id": "demo-claims-api:PATCH /demo/claims/{claimId}/note", "service": "demo-claims-api"},
+      "evidence_ids": ["claim-note-view"]
+    },
+    {
+      "kind": "navigates_to",
+      "source": {"kind": "feature", "id": "demo-policyholder-web:feature/claim-list"},
+      "target": {"kind": "feature", "id": "demo-policyholder-web:feature/claim-detail"},
+      "evidence_ids": ["claim-list-view"]
+    },
+    {
+      "kind": "defined_in",
+      "source": {"kind": "feature", "id": "demo-policyholder-web:feature/claim-list"},
+      "target": {"kind": "evidence", "id": "claim-list-view"},
+      "evidence_ids": ["claim-list-view"]
+    }
+  ],
+  "evidence": [
+    {"id": "claim-list-view", "file": "pages/demo/claims/index.vue", "line": 4, "method": "page-metadata"},
+    {"id": "claim-list-call", "file": "pages/demo/claims/index.vue", "line": 19, "method": "call-scan"},
+    {"id": "claim-detail-view", "file": "pages/demo/claims/[claimId]/index.vue", "line": 4, "method": "page-metadata"},
+    {"id": "claim-note-view", "file": "pages/demo/claims/[claimId]/note.vue", "line": 4, "method": "page-metadata"}
+  ],
+  "coverage_gaps": [
+    {
+      "kind": "dynamic_call",
+      "reason": "案件詳情中的補充資訊由執行期設定選擇，擷取時無法判定目的操作。",
+      "scope": {"kind": "feature", "id": "demo-policyholder-web:feature/claim-detail"},
+      "evidence_ids": ["claim-detail-view"]
+    }
+  ],
+  "cards": [
+    {
+      "id": "claim-status-card",
+      "operation_id": "demo-claims-api:GET /demo/claims/{claimId}",
+      "template": {"component": "claim-summary", "fields": ["status"]}
+    }
+  ]
+}

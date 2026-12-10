@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "service": "demo-claims-review",
+  "repo": "https://example.invalid/demo-claims-review",
+  "commit": "3333333333333333333333333333333333333333",
+  "extractor": {"name": "demo-spring", "version": "1.0.0"},
+  "config_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "entities": [
+    {
+      "kind": "operation",
+      "id": "demo-claims-review:GET /demo/review/claims/{claimId}",
+      "title": "讀取理賠審核摘要",
+      "summary": "供內部審核人員查看案件狀態。",
+      "keywords": ["理賠", "審核"],
+      "audiences": ["staff"],
+      "required_roles": ["demo-claims-reviewer"],
+      "method": "GET",
+      "route": "/demo/review/claims/{claimId}",
+      "effect": "read",
+      "params": [{"name": "claimId", "in": "path", "type": "string"}],
+      "response_fields": [{"path": "caseState", "type": "string", "label": "審核案件狀態", "llm_visible": false}],
+      "evidence_ids": ["review-handler"]
+    },
+    {
+      "kind": "schema_field",
+      "id": "review-case-state",
+      "title": "審核案件狀態欄位",
+      "summary": "轉傳理賠後端的案件狀態。",
+      "keywords": ["狀態"],
+      "audiences": ["staff"],
+      "required_roles": ["demo-claims-reviewer"],
+      "operation_id": "demo-claims-review:GET /demo/review/claims/{claimId}",
+      "direction": "output",
+      "path": "caseState",
+      "type": "string",
+      "evidence_ids": ["review-call"]
+    },
+    {
+      "kind": "symbol",
+      "id": "review-handler",
+      "title": "讀取審核摘要的程式符號",
+      "summary": "載入案件並組裝審核摘要。",
+      "keywords": ["審核摘要"],
+      "audiences": ["staff"],
+      "required_roles": ["demo-claims-reviewer"],
+      "symbol": "demo.ReviewController#getSummary",
+      "evidence_ids": ["review-handler"]
+    },
+    {
+      "kind": "error_code",
+      "id": "DEMO_CLAIM_NOT_FOUND",
+      "title": "找不到示範案件",
+      "summary": "案件摘要無法產生時回報此錯誤。",
+      "keywords": ["案件不存在"],
+      "audiences": ["staff"],
+      "required_roles": ["demo-claims-reviewer"],
+      "code": "DEMO_CLAIM_NOT_FOUND",
+      "evidence_ids": ["review-error"]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "implements",
+      "source": {"kind": "symbol", "id": "review-handler"},
+      "target": {"kind": "operation", "id": "demo-claims-review:GET /demo/review/claims/{claimId}"},
+      "evidence_ids": ["review-handler"]
+    },
+    {
+      "kind": "raises",
+      "source": {"kind": "symbol", "id": "review-handler"},
+      "target": {"kind": "error_code", "id": "DEMO_CLAIM_NOT_FOUND"},
+      "evidence_ids": ["review-error"]
+    },
+    {
+      "kind": "call",
+      "source": {"kind": "operation", "id": "demo-claims-review:GET /demo/review/claims/{claimId}"},
+      "target": {"kind": "operation", "id": "demo-claims-api:GET /demo/claims/{claimId}", "service": "demo-claims-api"},
+      "evidence_ids": ["review-call"]
+    },
+    {
+      "kind": "forward",
+      "source": {"kind": "schema_field", "id": "claim-detail-status", "service": "demo-claims-api"},
+      "target": {"kind": "schema_field", "id": "review-case-state"},
+      "field_path": "status",
+      "evidence_ids": ["review-call"]
+    }
+  ],
+  "evidence": [
+    {"id": "review-handler", "file": "demo/ReviewController.java", "symbol": "demo.ReviewController#getSummary", "method": "symbol-scan"},
+    {
+      "id": "review-call",
+      "file": "demo/ReviewController.java",
+      "line": 21,
+      "method": "call-scan",
+      "projection": ["status"],
+      "aliases": [{"path": "status", "alias": "caseState"}]
+    },
+    {"id": "review-error", "file": "demo/ReviewController.java", "line": 23, "method": "symbol-scan"}
+  ],
+  "coverage_gaps": []
+}

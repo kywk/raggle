@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "service": "demo-claims-api",
+  "repo": "https://example.invalid/demo-claims-api",
+  "commit": "2222222222222222222222222222222222222222",
+  "extractor": {"name": "demo-spring", "version": "1.0.0"},
+  "config_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "entities": [
+    {
+      "kind": "operation",
+      "id": "demo-claims-api:POST /demo/claims/search",
+      "title": "查詢案件清單",
+      "summary": "依目前保戶查詢案件清單。",
+      "keywords": ["理賠", "案件清單"],
+      "audiences": ["policyholder"],
+      "required_roles": [],
+      "method": "POST",
+      "route": "/demo/claims/search",
+      "effect": "read",
+      "params": [
+        {"name": "accountContext", "in": "body", "source": "session", "type": "string"},
+        {"name": "limit", "in": "query", "source": "fixed:10", "type": "integer"}
+      ],
+      "response_fields": [
+        {"path": "items[].claimId", "type": "string", "label": "案件識別", "llm_visible": false}
+      ],
+      "evidence_ids": ["claim-search"]
+    },
+    {
+      "kind": "operation",
+      "id": "demo-claims-api:GET /demo/claims/{claimId}",
+      "title": "讀取案件詳情",
+      "summary": "取得保戶已選取案件的狀態。",
+      "keywords": ["進度", "案件狀態"],
+      "audiences": ["policyholder"],
+      "required_roles": [],
+      "method": "GET",
+      "route": "/demo/claims/{claimId}",
+      "effect": "read",
+      "params": [
+        {
+          "name": "claimId",
+          "in": "path",
+          "source": "user_select:demo-claims-api:POST /demo/claims/search#items[].claimId",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "response_fields": [{"path": "status", "type": "string", "label": "理賠狀態", "llm_visible": false}],
+      "detail_feature_id": "demo-policyholder-web:feature/claim-detail",
+      "evidence_ids": ["claim-detail"]
+    },
+    {
+      "kind": "operation",
+      "id": "demo-claims-api:PATCH /demo/claims/{claimId}/note",
+      "title": "寫入案件備註",
+      "summary": "將新備註寫入示範案件。",
+      "keywords": ["備註"],
+      "audiences": ["policyholder"],
+      "method": "PATCH",
+      "route": "/demo/claims/{claimId}/note",
+      "effect": "write",
+      "params": [
+        {"name": "claimId", "in": "path", "type": "string"},
+        {"name": "note", "in": "body", "type": "string"}
+      ],
+      "evidence_ids": ["claim-note"]
+    },
+    {
+      "kind": "schema_field",
+      "id": "claim-detail-status",
+      "title": "案件狀態欄位",
+      "summary": "案件詳情操作傳回的狀態。",
+      "keywords": ["狀態"],
+      "audiences": ["policyholder"],
+      "operation_id": "demo-claims-api:GET /demo/claims/{claimId}",
+      "direction": "output",
+      "path": "status",
+      "type": "string",
+      "evidence_ids": ["claim-detail"]
+    }
+  ],
+  "relations": [],
+  "evidence": [
+    {"id": "claim-search", "file": "demo/ClaimsController.java", "line": 12, "method": "openapi"},
+    {"id": "claim-detail", "file": "demo/ClaimsController.java", "line": 27, "method": "openapi"},
+    {"id": "claim-note", "file": "demo/ClaimsController.java", "line": 42, "method": "source-annotation"}
+  ],
+  "coverage_gaps": []
+}

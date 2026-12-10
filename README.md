@@ -2,7 +2,7 @@
 
 多個 AI 產品共用的軟體知識庫：記錄各服務在特定版本下有哪些功能、操作、欄位、錯誤碼與彼此關聯，每筆都附原始碼證據，並依「消費系統＋用途＋受眾」控管可見範圍。
 
-> **重建中**：snapshot-v1（SQLite、只用標準庫）已由 [ADR 0001](docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md) 取代，改為 PostgreSQL 上的實體＋關聯模型；不做遷移與向下相容。`docs/guides/` 下的 v1 指南與 `docs/tracking/handoff/` 為歷史紀錄，待重建完成後改寫或移除。
+> **重建中**：snapshot-v1（SQLite、只用標準庫）已由 [ADR 0001](docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md) 取代。快照採用 PostgreSQL 上的實體與關聯模型。SQLite 索引、Corgi 重播指南與 `docs/tracking/handoff/` 保存 v1 歷史紀錄。
 
 ## 本機開發
 
@@ -27,6 +27,7 @@ uv run pytest tests/test_migrations.py
 | [docs/adr/](docs/adr/) | 架構決策 |
 | [docs/tracking/implementation-plan.md](docs/tracking/implementation-plan.md) | 階段計畫 |
 | [docs/tracking/tasks.md](docs/tracking/tasks.md) | 分工任務 |
+| [docs/guides/snapshots.md](docs/guides/snapshots.md) | 快照格式、參照與驗證 |
 
 ## 消費系統
 

@@ -12,6 +12,7 @@
 | Migration | Flyway（SQL migration） | 與 Corgi 相同；不使用 ORM 自動建表 |
 | MCP | 官方 Python MCP SDK | Streamable HTTP（部署）與 stdio（本機） |
 | CLI | 標準庫 `argparse` | CLI 只做 library 的薄封裝 |
+| 快照驗證 | jsonschema | 直接執行 JSON Schema Draft 2020-12，另檢查跨欄位識別與參照 |
 | 測試 | pytest＋拋棄式 PostgreSQL | 每個測試獨立資料庫，以 Flyway 建 schema；不 mock 資料庫 |
 | 參考擷取器 | Nuxt：Node 20+；Spring：讀 OpenAPI JSON＋原始碼標註掃描 | 與核心分離；核心不依賴 Node 或 JDK |
 

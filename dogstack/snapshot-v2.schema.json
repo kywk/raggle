@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dogstack snapshot v2",
+  "type": "object",
+  "required": [
+    "schema_version", "service", "repo", "commit", "extractor", "config_digest",
+    "entities", "relations", "evidence", "coverage_gaps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": 2},
+    "service": {"$ref": "#/$defs/service"},
+    "repo": {"$ref": "#/$defs/text"},
+    "commit": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
+    "extractor": {
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "version": {"$ref": "#/$defs/text"}
+      }
+    },
+    "config_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "entities": {"type": "array", "items": {"$ref": "#/$defs/entity"}},
+    "relations": {"type": "array", "items": {"$ref": "#/$defs/relation"}},
+    "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+    "coverage_gaps": {"type": "array", "items": {"$ref": "#/$defs/coverage_gap"}},
+    "cards": {"type": "array", "items": {"$ref": "#/$defs/card"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "service": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
+    "labels": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "audiences": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["policyholder", "sales_agent", "staff"]}
+    },
+    "operation_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+:[A-Z0-9!#$%&'*+.^_`|~-]+ /(?:[^\\s?#{}]|\\{[A-Za-z_][A-Za-z0-9_.-]*\\})*$"
+    },
+    "feature_id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+:feature/[^\\s/:#{}?]+$"},
+    "parameter_source": {
+      "type": "string",
+      "pattern": "^(?:session|user_select:[^#]+#[^#]+|fixed:[\\s\\S]*)$"
+    },
+    "feature_parameter": {
+      "type": "object",
+      "required": ["name", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "source": {"$ref": "#/$defs/parameter_source"}
+      }
+    },
+    "operation_parameter": {
+      "type": "object",
+      "required": ["name", "in"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "in": {"enum": ["path", "query", "body"]},
+        "source": {"$ref": "#/$defs/parameter_source"},
+        "type": {"$ref": "#/$defs/text"},
+        "required": {"type": "boolean"}
+      }
+    },
+    "response_field": {
+      "type": "object",
+      "required": ["path", "type", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"$ref": "#/$defs/text"},
+        "type": {"$ref": "#/$defs/text"},
+        "label": {"$ref": "#/$defs/text"},
+        "llm_visible": {"const": false, "default": false}
+      }
+    },
+    "entity_kind": {"enum": ["feature", "operation", "schema_field", "symbol", "error_code"]},
+    "entity": {
+      "type": "object",
+      "required": ["kind", "id", "title", "summary", "keywords", "evidence_ids"],
+      "properties": {
+        "kind": {"$ref": "#/$defs/entity_kind"},
+        "id": {"$ref": "#/$defs/text"},
+        "title": {"$ref": "#/$defs/text"},
+        "summary": {"type": "string"},
+        "keywords": {"$ref": "#/$defs/labels"},
+        "audiences": {"$ref": "#/$defs/audiences"},
+        "required_roles": {"$ref": "#/$defs/labels"},
+        "evidence_ids": {"$ref": "#/$defs/evidence_ids"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"enum": ["feature", "operation"]}}},
+          "then": {"required": ["audiences"]}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "feature"}}},
+          "then": {
+            "required": ["url_template", "feature_kind"],
+            "properties": {
+              "id": {"$ref": "#/$defs/feature_id"},
+              "url_template": {"$ref": "#/$defs/text"},
+              "feature_kind": {"enum": ["navigate", "transactional_entry"]},
+              "params": {"type": "array", "items": {"$ref": "#/$defs/feature_parameter"}}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "operation"}}},
+          "then": {
+            "required": ["method", "route", "effect"],
+            "properties": {
+              "id": {"$ref": "#/$defs/operation_id"},
+              "method": {"type": "string", "pattern": "^[A-Z0-9!#$%&'*+.^_`|~-]+$"},
+              "route": {
+                "type": "string",
+                "pattern": "^/(?:[^\\s?#{}]|\\{[A-Za-z_][A-Za-z0-9_.-]*\\})*$"
+              },
+              "effect": {"enum": ["read", "write"]},
+              "params": {"type": "array", "items": {"$ref": "#/$defs/operation_parameter"}},
+              "response_fields": {"type": "array", "items": {"$ref": "#/$defs/response_field"}},
+              "detail_feature_id": {"$ref": "#/$defs/feature_id"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "schema_field"}}},
+          "then": {
+            "required": ["operation_id", "direction", "path", "type"],
+            "properties": {
+              "operation_id": {"$ref": "#/$defs/operation_id"},
+              "direction": {"enum": ["input", "output"]},
+              "path": {"$ref": "#/$defs/text"},
+              "type": {"$ref": "#/$defs/text"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "symbol"}}},
+          "then": {"required": ["symbol"], "properties": {"symbol": {"$ref": "#/$defs/text"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "error_code"}}},
+          "then": {"required": ["code"], "properties": {"code": {"$ref": "#/$defs/text"}}}
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "evidence_ids": {"$ref": "#/$defs/labels", "minItems": 1},
+    "evidence": {
+      "type": "object",
+      "required": ["id", "file", "method"],
+      "anyOf": [{"required": ["line"]}, {"required": ["symbol"]}],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "file": {"$ref": "#/$defs/text"},
+        "line": {"type": "integer", "minimum": 1},
+        "symbol": {"$ref": "#/$defs/text"},
+        "method": {"$ref": "#/$defs/text"},
+        "projection": {"$ref": "#/$defs/labels"},
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "alias"],
+            "additionalProperties": false,
+            "properties": {
+              "path": {"$ref": "#/$defs/text"},
+              "alias": {"$ref": "#/$defs/text"}
+            }
+          }
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": ["kind", "id"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["feature", "operation", "schema_field", "symbol", "error_code", "evidence"]},
+        "id": {"$ref": "#/$defs/text"},
+        "service": {"$ref": "#/$defs/service"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "feature"}}},
+          "then": {"properties": {"id": {"$ref": "#/$defs/feature_id"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "operation"}}},
+          "then": {"properties": {"id": {"$ref": "#/$defs/operation_id"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "evidence"}}},
+          "then": {"properties": {"service": false}}
+        }
+      ]
+    },
+    "relation": {
+      "type": "object",
+      "required": ["kind", "source", "target", "evidence_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "uses", "navigates_to", "call", "read", "forward", "derive", "validate", "deserialize",
+            "raises", "implements", "defined_in"
+          ]
+        },
+        "source": {"$ref": "#/$defs/reference"},
+        "target": {"$ref": "#/$defs/reference"},
+        "field_path": {"$ref": "#/$defs/text"},
+        "evidence_ids": {"$ref": "#/$defs/evidence_ids"}
+      }
+    },
+    "coverage_gap": {
+      "type": "object",
+      "required": ["kind", "reason", "evidence_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"$ref": "#/$defs/text"},
+        "reason": {"$ref": "#/$defs/text"},
+        "evidence_ids": {"$ref": "#/$defs/evidence_ids"},
+        "scope": {
+          "$ref": "#/$defs/reference",
+          "properties": {"kind": {"$ref": "#/$defs/entity_kind"}, "service": false}
+        }
+      }
+    },
+    "card": {
+      "type": "object",
+      "required": ["id", "operation_id", "template"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "operation_id": {"$ref": "#/$defs/operation_id"},
+        "template": {}
+      }
+    }
+  }
+}

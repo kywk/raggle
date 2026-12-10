@@ -1,30 +1,34 @@
-# 匯出與驗證服務快照
+# 產生與驗證服務快照
 
-各服務的 CI 在固定的來源 commit 執行擷取器。擷取器交付 UTF-8 JSON，填入服務、來源 repo、完整 Git commit、擷取器名稱與版本，以及擷取設定的 `sha256:<hex>` 摘要。每份快照包含該次的操作、關聯和覆蓋缺口清單，可用空清單表示該次未產出任何項目。[快照 v1 JSON Schema](../../dogstack/snapshot-v1.schema.json)
+服務 CI 在固定的 Git commit 執行擷取器，產生 UTF-8 JSON。填入 `schema_version: 2`、服務識別 `service`、來源 `repo`、完整 `commit`、擷取器名稱與版本 `extractor`，以及擷取設定的 SHA-256 摘要 `config_digest`。服務與快照由這些頂層欄位識別，部署紀錄由部署流程提供。[快照 JSON Schema](../../dogstack/snapshot-v2.schema.json)
 
-在 Dogstack checkout 使用 Python 3.9 以上執行。依序提供擷取器輸出的 JSON 路徑和 CI 產物路徑。
+`entities`、`relations`、`evidence` 和 `coverage_gaps` 可使用空陣列。每筆實體、關聯與覆蓋缺口透過 `evidence_ids` 引用本快照的證據，證據附來源檔案、擷取方法，以及從 1 起算的行號或程式符號。`coverage_gaps` 的 `scope` 可指向本快照內的實體，省略時代表整份快照。
 
-```sh
-python3 -m dogstack export extractor-output.json snapshot.json
-python3 -m dogstack validate snapshot.json
+## 實體與參照
+
+- `entities[].kind` 支援 `feature`、`operation`、`schema_field`、`symbol` 和 `error_code`。每個實體有 `title`、`summary` 和 `keywords`，以 `kind` 與 `id` 在快照中識別。
+- 功能 ID 格式為 `{service}:feature/{slug}`。操作 ID 格式為 `{service}:{METHOD} {route}`，例如 `demo-claims-api:GET /demo/claims/{claimId}`。方法使用大寫，路由參數使用 `{name}`。
+- 關聯的 `source` 與 `target` 都使用 `{kind, id}`，跨服務時另填 `service`。驗證器檢查本快照內的參照是否存在，以及跨服務功能與操作 ID 的服務前綴。跨服務的目標由後續版本解析與查詢流程定位。
+- `detail_feature_id`、`cards[].operation_id` 與 `user_select` 中的操作 ID 可透過服務前綴表示跨服務。欄位實體的 `operation_id` 指向同一份快照中的操作。
+
+## 目錄包來源欄位
+
+- 功能與操作都必填 `audiences`，其他實體也可標記。空陣列代表無可見受眾。操作必填 `effect`，擷取器無法判定時填 `write`。`required_roles` 標記消費系統在執行期要比對的必要角色。
+- 功能使用 `feature_kind` 表示目錄包中的 `kind`，值為 `navigate` 或 `transactional_entry`。`url_template`、`params` 與操作的 `detail_feature_id` 提供導覽資訊。
+- `params[].source` 支援 `session`、`user_select:<operation id>#<field path>` 與 `fixed:<value>`。操作的參數可保留未辨識來源的欄位，匯出前須備妥目錄包要求的參數來源。
+- `response_fields` 保存 `path`、`type` 和 `label`。`llm_visible` 可省略或明填 `false`，目錄包匯出時須使用 `false`。
+- `cards[].template` 依消費系統詞彙提供。目錄包權威格式及來源快照摘要見規格。[目錄包 v1](../requirements/spec.md#目錄包-v1權威定義)
+
+## 驗證
+
+使用 Python 3.12 以上，載入並驗證擷取器交付的 JSON。結構或參照有誤時，`ContractError.pointer` 提供 JSON Pointer，例如 `/entities/0/audiences`。
+
+```python
+from pathlib import Path
+
+from dogstack.snapshot import read_json, validate_snapshot
+
+validate_snapshot(read_json(Path("fixtures/demo-policyholder-web.snapshot.json")))
 ```
 
-`export` 補上 `content_digest`，整份驗證通過後以原子操作寫入產物。輸入已帶有摘要時會一併核對。摘要取自移除頂層 `content_digest` 後的整份 JSON。以 Python `json.dumps` 設定 `sort_keys=True`、`separators=(",", ":")`、`ensure_ascii=False` 與 `allow_nan=False`，將結果編成 UTF-8 後計算 SHA-256，並加上 `sha256:` 前綴。陣列順序納入摘要。
-
-`validate` 支援多個檔案。任一檔案驗證失敗會回傳結束碼 `1`。結構與參照錯誤會在 stderr 附上檔名與 JSON Pointer，例如 `/relations/0/target/operation`。未知快照版本會在 `/schema_version` 回報不相容。
-
-## 操作與證據
-
-- 跨快照以 `provider`、`protocol`、選用的 `version`，加上 HTTP `method` 與 `route` 或其他協定的 `name` 辨識同一操作。`id` 用於同一份快照內的參照。HTTP 方法用大寫，路由參數用上游契約的樣式，例如 `/customers/{customerId}`。查詢參數、展開、投影和別名放在使用位置的 `evidence`。
-- `inputs` 與 `outputs` 列出已辨識的欄位。路徑以欄位名稱陣列表示，陣列元素用 `null`，例如 `["items", null, "price"]`。`aliases` 中的 `path` 是原欄位路徑，`alias` 是消費端使用的路徑。
-- 關聯由快照服務的 `source` 指向其依賴的 `target`。`call` 參照兩個操作，`read` 指向一個欄位。欄位參照同時帶有 `direction` 和 `path`，並對應操作已宣告的欄位。每個使用位置以自己的關聯記錄。
-- `evidence` 的 `file` 為相對於 repo 根目錄的路徑，並附上 `symbol` 或從 `1` 起算的 `line`，可以兩者都提供。來源服務、repo、commit 與擷取器由外層快照提供。遇到動態路由或欄位時，以 `coverage_gaps` 保留原因和位置，已知範圍可用 `scope` 指向操作或欄位。
-
-## 重播合成案例
-
-```sh
-python3 -m dogstack validate fixtures/orders.snapshot.json fixtures/support.snapshot.json
-python3 -m unittest discover -s tests
-```
-
-DS-A1 的契約重播會找到兩個服務對 `customer-directory` 的 `profile.email` 讀取，分別定位到 `src/orders/create.py:19` 與 `src/support/panel.py:43`，並保留 `contactEmail` 別名。DS-A6 的重播會保留動態路由與欄位的來源，並驗證未知版本的錯誤位置。[預期查詢結果](../../fixtures/email-usage.expected.json)
+使用 `uv run pytest tests/test_snapshot.py` 驗證合成保戶網站前端、後端與內部服務快照，以及缺漏欄位與斷參照的錯誤位置。
