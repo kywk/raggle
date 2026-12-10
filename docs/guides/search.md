@@ -21,7 +21,4 @@ result = search(
 
 資料庫執行 migration 前須可用 `pg_trgm` 與 `pgvector`。`entity.embedding` 與 `dogstack.embeddings.EmbeddingProvider` 為後續版本預留。
 
-## 消費系統改寫
-
-- Bloodhound 將快照檔直讀改為透過消費系統身分查詢。從文字定位操作時，用 `search(..., kind="operation", service=...)` 取得操作 ID 與快照，再以該 ID、種類、服務及 `snapshot.commit` 呼叫 `dogstack.read.read_entity`，以同一版本的實體進入影響分析。
-- Charlotte 先用 `dogstack.deployment.resolve_deployment` 解析事發版本，取得唯一已就緒的快照後，把服務及 `snapshot.commit` 帶入查詢。從文字尋找候選時，可選 `kind="error_code"` 或 `kind="symbol"`，再把命中 ID 交給關聯查詢。遭遇多版並存時，使用實例或產物識別縮小版本範圍。
+以搜尋命中作為關聯查詢起點時，用命中的實體 ID、種類和 `snapshot.commit` 固定版本。需要重播事發時間時，先解析部署，再把解析出的 commit 帶入搜尋。[Bloodhound 與 Charlotte 遷移指南](consumer-migration.md)

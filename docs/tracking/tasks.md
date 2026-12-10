@@ -23,7 +23,7 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 | DR-11 Nuxt 擷取器 | 掃頁面宣告（名稱、用途、同義詞、受眾、必要角色、kind）、路由樣板、API 呼叫讀寫分類、路徑前綴對照設定、feature→operation `uses` | DR-02 | 合成 Nuxt fixture 產出與預期快照一致；無法解析的呼叫記為覆蓋缺口 |
 | DR-12 Spring 擷取器 | 讀 OpenAPI JSON（操作、參數、回應欄位型別、summary）＋掃程式標註判讀寫與受眾；人工覆寫清單 | DR-02 | 合成 Spring fixture 產出與預期快照一致；以 POST 實作的查詢可由覆寫清單標為 read |
 | DR-13 Skill | 撰寫 agent skill：辨識 repo 類型→選擇或產生擷取設定→產出快照→驗證→預覽匯入→回報覆蓋缺口；附兩個擷取器的使用範例 | DR-09、DR-11、DR-12 | 由 agent 依 skill 對一個未見過的合成 repo 完成預覽匯入 |
-| DR-14 遷移說明 | 為 Bloodhound、Charlotte 撰寫 client library 使用與改寫說明（取代快照檔直讀與 Locator） | DR-07 | 兩個 repo 的改寫任務可直接引用 |
+| DR-14 遷移說明 | [Bloodhound 與 Charlotte 遷移指南](../guides/consumer-migration.md)，涵蓋 client library 接入、舊介面替換與驗收 | DR-07 | 兩個 repo 的改寫任務可直接引用 |
 | DR-15 驗證命令 | 補 `.agent-rules/verification.md` 的可重播驗證命令與 `.agent-rules/tracking.md` 追蹤方式 | DR-08 | 新加入的 agent 可依文件重播 DR-A1～A12 |
 
 ## 平行化
