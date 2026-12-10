@@ -1,0 +1,15 @@
+{
+  "write_annotations": ["RequireOtp", "RecordChange", "ClearDerivedCache"],
+  "audience_annotations": {
+    "WidgetAudience": ["policyholder", "staff"],
+    "ForPolicyholders": ["policyholder"],
+    "ForStaff": ["staff"]
+  },
+  "overrides": {
+    "POST /demo/widgets/search": {
+      "effect": "read",
+      "audiences": ["staff"],
+      "keywords": ["組件", "清單"]
+    }
+  }
+}

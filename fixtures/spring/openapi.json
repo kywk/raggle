@@ -1,0 +1,84 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "合成組件服務", "version": "1.0.0"},
+  "paths": {
+    "/demo/widgets/{widgetId}": {
+      "parameters": [{"$ref": "#/components/parameters/WidgetId"}],
+      "get": {
+        "operationId": "getWidget",
+        "summary": "讀取組件",
+        "description": "取得所選組件的詳細資料。",
+        "responses": {
+          "200": {
+            "description": "組件明細",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Widget"}}}
+          }
+        }
+      }
+    },
+    "/demo/widgets/search": {
+      "parameters": [{"name": "limit", "in": "query", "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "searchWidgets",
+        "summary": "查詢組件清單",
+        "parameters": [{"name": "limit", "in": "query", "schema": {"type": "integer"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Search"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "組件清單",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {"type": "array", "items": {"$ref": "#/components/schemas/Widget"}},
+                    "total": {"type": "integer"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "查詢條件有誤",
+            "content": {"application/json": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/demo/widgets/refresh": {
+      "get": {
+        "operationId": "refreshWidgets",
+        "summary": "整理組件狀態",
+        "responses": {"204": {"description": "已整理"}}
+      }
+    },
+    "/demo/widgets/runtime": {
+      "get": {
+        "operationId": "runtimeStatus",
+        "responses": {"204": {"description": "已回應"}}
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "WidgetId": {"name": "widgetId", "in": "path", "required": true, "schema": {"type": "string"}}
+    },
+    "schemas": {
+      "Widget": {
+        "type": "object",
+        "properties": {
+          "widgetId": {"type": "string", "title": "組件識別"},
+          "active": {"type": "boolean", "title": "啟用中"}
+        }
+      },
+      "Search": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}}
+      }
+    }
+  }
+}
