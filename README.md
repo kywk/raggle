@@ -6,7 +6,7 @@
 
 ## 本機開發
 
-使用 Python 3.12 以上與 `uv`。資料庫測試需要 PostgreSQL 16 以上，將 `DOGSTACK_TEST_DSN` 設為維護資料庫的連線資訊，連線角色須有 `CREATEDB` 權限。
+使用 Python 3.12 以上與 `uv`。資料庫測試需要 PostgreSQL 16 以上，將 `DOGSTACK_TEST_DSN` 設為測試叢集的維護連線。存取控管測試用管理角色建立拋棄式資料庫與測試角色，再以 `SET SESSION AUTHORIZATION` 切換成測試角色。
 
 ```sh
 uv sync
@@ -15,7 +15,7 @@ uv run pytest tests/test_migrations.py
 
 `db_dsn` fixture 為每個測試建立獨立資料庫，依版本順序套用 `db/migrations/` 的 SQL，並在測試結束後刪除該資料庫。未設定 `DOGSTACK_TEST_DSN` 時，使用該 fixture 的測試會略過。
 
-正式環境從專案根目錄執行 Flyway CLI。Flyway 讀取 `flyway.toml`，請由部署端設定 `FLYWAY_URL`（JDBC URL）、`FLYWAY_USER` 與 `FLYWAY_PASSWORD`，再執行 `flyway migrate`。
+正式環境從專案根目錄執行 Flyway CLI。Flyway 讀取 `flyway.toml`，請由部署端設定 `FLYWAY_URL`（JDBC URL）、`FLYWAY_USER` 與 `FLYWAY_PASSWORD`，再以有權建立資料表及群組角色的管理身分執行 `flyway migrate`。可先由叢集管理員建立 `dogstack_app` 與 `dogstack_ci` 兩個 `NOLOGIN NOBYPASSRLS` 群組角色。
 
 ## 文件入口
 
@@ -28,6 +28,7 @@ uv run pytest tests/test_migrations.py
 | [docs/tracking/implementation-plan.md](docs/tracking/implementation-plan.md) | 階段計畫 |
 | [docs/tracking/tasks.md](docs/tracking/tasks.md) | 分工任務 |
 | [docs/guides/snapshots.md](docs/guides/snapshots.md) | 快照格式、參照與驗證 |
+| [docs/guides/store.md](docs/guides/store.md) | 資料庫角色、快照發布與受控查詢 |
 
 ## 消費系統
 
