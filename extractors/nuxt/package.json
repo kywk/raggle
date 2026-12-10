@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@babel/parser": "^7.29.18",
+    "@babel/traverse": "^7.29.18",
     "@vue/compiler-sfc": "^3.5.47"
   }
 }

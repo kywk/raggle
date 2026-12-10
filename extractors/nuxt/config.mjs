@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { dirname, isAbsolute, posix } from "node:path";
 
 const SERVICE = /^[A-Za-z0-9_.-]+$/u;
 const HTTP_METHOD = /^[A-Z0-9!#$%&'*+.^_`|~-]+$/u;
@@ -16,6 +16,11 @@ function requireConfig(valid, key) {
   if (!valid) throw new Error(`設定欄位無效：${key}`);
 }
 
+function relativeDirectory(path) {
+  return text(path) && !isAbsolute(path) && !path.includes("\\")
+    && path.split("/").every((part) => part && part !== "." && part !== "..");
+}
+
 function validPrefix(path) {
   return path === "/" || (
     typeof path === "string" && /^\/(?:[^/\s?#{}:]+\/)*[^/\s?#{}:]+$/u.test(path)
@@ -28,14 +33,19 @@ export function parseConfig(json) {
   requireConfig(object(config), "根物件");
   const {
     service, repo, pages_dir: pagesDir = "pages",
+    src_dir: srcDir = dirname(typeof pagesDir === "string" ? pagesDir : "pages"),
+    auto_import_dirs: autoImportDirs = [posix.join(typeof srcDir === "string" ? srcDir : ".", "composables")],
+    max_import_depth: maxImportDepth = 3,
     exclude_dir_prefixes: excludedPrefixes = ["_"],
     read_wrappers: readWrappers = {}, write_wrappers: writeWrappers = {},
     api_prefixes: apiPrefixes = [],
   } = config;
   requireConfig(typeof service === "string" && SERVICE.test(service), "service");
   requireConfig(text(repo), "repo");
-  requireConfig(text(pagesDir) && !isAbsolute(pagesDir) && !pagesDir.includes("\\")
-    && pagesDir.split("/").every((part) => part && part !== "." && part !== ".."), "pages_dir");
+  requireConfig(relativeDirectory(pagesDir), "pages_dir");
+  requireConfig(srcDir === "." || relativeDirectory(srcDir), "src_dir");
+  requireConfig(Array.isArray(autoImportDirs) && autoImportDirs.every(relativeDirectory), "auto_import_dirs");
+  requireConfig(Number.isSafeInteger(maxImportDepth) && maxImportDepth >= 0, "max_import_depth");
   requireConfig(Array.isArray(excludedPrefixes)
     && excludedPrefixes.every((prefix) => text(prefix) && !prefix.includes("/")), "exclude_dir_prefixes");
 
@@ -60,5 +70,5 @@ export function parseConfig(json) {
     prefixes.add(mapping.prefix);
   }
   const mappings = [...apiPrefixes].sort((a, b) => b.prefix.length - a.prefix.length);
-  return { service, repo, pagesDir, excludedPrefixes, wrappers, mappings };
+  return { service, repo, pagesDir, srcDir, autoImportDirs, maxImportDepth, excludedPrefixes, wrappers, mappings };
 }
