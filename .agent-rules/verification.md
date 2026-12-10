@@ -2,4 +2,36 @@
 
 [主規範](../AGENTS.md)
 
-按 spec.md 的驗收情境重播，記錄輸入、實際輸出與缺口。待填：可重播的驗證命令。
+## 準備
+
+從專案根目錄執行。使用 Python 3.12+、uv、Node.js 20+ 與 PostgreSQL 16+。測試叢集須提供 `pg_trgm` 及 `pgvector`。由本機或 CI 設定 `DOGSTACK_TEST_DSN`，連線至有權建立拋棄式資料庫、角色及切換 session authorization 的測試管理角色。fixture 會依版本套用 `db/migrations/` 的 Flyway SQL，並清理測試資料庫與角色。
+
+```sh
+uv sync --locked
+npm ci --prefix extractors/nuxt
+: "${DOGSTACK_TEST_DSN:?請設定 PostgreSQL 測試管理連線}"
+uv run --locked pytest tests extractors
+```
+
+平行作業可設定 `DOGSTACK_TEST_DB_PREFIX`，讓拋棄式資料庫與角色使用各自的前綴。pytest 的預設收集範圍也涵蓋 `tests/` 與 `extractors/`。將重播產物和私有測試設定放在 `local/` 或 `.local/`。
+
+## 依情境重播
+
+完成上述準備後，在專案根目錄執行 `uv run --locked pytest`，加上下表的參數。比對[規格的驗收情境](../docs/requirements/spec.md#驗收情境)，記錄實際結果與缺口。檢查 pytest 摘要中的失敗、略過與收集數。
+
+| 情境 | pytest 參數 | 檢查重點 |
+|---|---|---|
+| DR-A1 | `tests/test_graph.py::test_dr_a1_find_features_and_operations_using_an_operation` | 功能使用、操作呼叫與證據 |
+| DR-A2 | `tests/test_store.py -k 'retry_keeps_identity or aborted_import'` | 重送冪等、內容衝突與中斷隔離 |
+| DR-A3 | `tests/test_store.py::test_preview_requires_explicit_selection_and_release_order_survives_retry` | 正式版本預設選擇與預覽明確選擇。目錄包驗證見 DR-A7 |
+| DR-A4 | `tests/test_deployment.py` | 分批上線、回滾、多版本與快照尚未就緒 |
+| DR-A5 | `tests/test_access.py::test_audience_and_dataset_limits_apply_in_library_and_direct_sql` | 應用層與直接 SQL 均隱藏受限資料。目錄包輸出見 DR-A7 |
+| DR-A6 | `tests/test_access.py::test_rechecks_cached_commit_binding_purpose_expiry_and_audits` | 快取參照在撤權後失效，並有稽核紀錄 |
+| DR-A7 | `tests -k 'catalog or export'` | 整合 DR-10 後重播，確認只收錄可見的正式快照與讀取操作，同輸入得到相同 digest |
+| DR-A8 | `tests/test_search.py::test_chinese_top_one_for_two_character_terms_synonyms_and_trigrams` | 合成中文題組 Top-1 ≥ 90%，涵蓋兩字詞與同義詞 |
+| DR-A9 | `tests/test_graph.py::test_dr_a9_locate_exact_error_and_stack_symbol` | 錯誤碼、符號、檔案行號與操作 |
+| DR-A10 | `tests/test_graph.py::test_dr_a10_field_paths_stop_on_cycles_and_report_coverage` | 欄位多跳、循環、深度上限與覆蓋缺口 |
+| DR-A11 | `tests -k mcp` | 整合 DR-09 後重播，確認過期或偽造的 Corgi 授權被拒並記錄稽核 |
+| DR-A12 | `tests/test_access.py::test_ci_own_writes_succeed_and_direct_sql_cannot_write_elsewhere` | CI 身分只能寫入自己的資料集 |
+
+另可執行 `uv run --locked pytest tests/test_cli.py`，重播 CLI 匯入、正式化與受控查詢的主接縫。[CLI 使用方式](../docs/guides/cli.md)

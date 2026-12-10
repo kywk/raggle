@@ -26,4 +26,4 @@ packages = ["dogstack"]
 dogstack = ["snapshot-v2.schema.json"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "extractors"]

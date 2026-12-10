@@ -11,7 +11,7 @@ npm ci --prefix extractors/nuxt
 mkdir -p local
 node extractors/nuxt/cli.mjs --root fixtures/nuxt --config fixtures/nuxt/config.json \
   --commit 1111111111111111111111111111111111111111 > local/nuxt.snapshot.json
-uv run --locked pytest extractors/nuxt/test_snapshot.py
+uv run --locked pytest extractors/nuxt/test_nuxt_snapshot.py
 ```
 
 最後一個命令會執行 CLI、比對預期快照，並呼叫 DR-02 的 `validate_snapshot` 驗證格式及參照。正式擷取時可直接將 stdout 交給驗證或匯入流程，並把服務專用設定留在服務 repo 或 `local/`。
