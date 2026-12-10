@@ -26,8 +26,10 @@ Bearer 驗證失敗回 HTTP 401，稽核不採記未驗證的身分。授權缺�
 |---|---|
 | `search` | `text`，選填 `kind`、`service`、`commit`、`limit` |
 | `get` | `service`、`kind`、`entity_id` 或 `symbol`，選填 `commit` |
-| `graph` | `service`、`kind`、`entity_id`，選填 `commit`、`relation_kinds`、`direction`、`max_depth`、`field_path` |
+| `graph` | `service`、`kind`、`entity_id`，選填 `commit` 或 `versions`、`relation_kinds`、`direction`、`max_depth`、`field_path` |
 | `resolve_deployment` | `environment`、`service`、含時區的 `at`，選填 `instance`、`artifact` |
 | `export_catalog` | 使用伺服器設定的消費系統及用途 |
 
 Bloodhound 先用 `search` 取得操作 ID 與 commit，再用 `get` 取證據並以 `graph` 追蹤使用端、呼叫端與欄位路徑。Charlotte 先用 `resolve_deployment` 取得事發版本。每筆候選提供部署區間、實例、產物、選填的發布標籤及快照中繼資料。再以 `get` 對該 commit 查出 `error_code` 或精確堆疊符號。[消費系統的 client library 改寫方式](consumer-migration.md)
+
+`graph.versions` 接受以服務為鍵、commit 或 commit 陣列為值的物件，也接受 `resolve_deployment` 的 `candidates[].snapshot` 組成的陣列。請在選擇集中包含起點服務及所有要走訪的服務。結果在每條關聯的 `source.snapshot` 與 `target.snapshot` 標記端點版本。

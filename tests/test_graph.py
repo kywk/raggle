@@ -1,10 +1,12 @@
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
 import pytest
 
 from dogstack.access import ReaderIdentity
+from dogstack.deployment import record_deployment, resolve_deployment
 from dogstack.graph import GraphResult, graph, locate_error
 from dogstack.read import EntitySelection, get
 from dogstack.snapshot import read_json
@@ -112,6 +114,86 @@ def test_dr_a9_locate_exact_error_and_stack_symbol(knowledge):
         missing = locate_error(connection, READER, **(request | {"code": "DEMO_UNKNOWN"}))
         assert missing == GraphResult("no_version")
         assert locate_error(connection, replace(READER, purpose="unknown"), **request) == missing
+
+
+def test_dr_a1_replays_cross_service_paths_in_each_selected_version(db_dsn, knowledge):
+    (api, staff, _), publish = knowledge
+    search, detail, note, field = api["entities"]
+    api["relations"].append({
+        "kind": "call",
+        "source": {"kind": "operation", "id": detail["id"]},
+        "target": {"kind": "operation", "id": search["id"]},
+        "evidence_ids": ["claim-detail"],
+    })
+    with publish(audiences=["policyholder", "staff"]) as connection:
+        second_commit = "a" * 40
+        instant = datetime(2026, 1, 1, tzinfo=UTC)
+        with psycopg.connect(db_dsn) as admin:
+            import_snapshot(admin, api | {"commit": second_commit})
+            promote_snapshot(admin, api["service"], second_commit)
+            latest = import_snapshot(admin, api | {
+                "commit": "b" * 40, "entities": [search, note], "relations": [],
+            })
+            promote_snapshot(admin, latest.service, latest.commit)
+            for commit in (api["commit"], second_commit):
+                record_deployment(
+                    admin, service=api["service"], environment="demo-stage", artifact=commit,
+                    commit=commit, started_at=instant,
+                )
+
+        request = {"service": staff["service"], "kind": "operation", "entity_id": staff["entities"][0]["id"],
+                   "relation_kinds": ("call",), "max_depth": 2}
+        default = graph(connection, READER, **request)
+        assert default.status == "no_dependency"
+        versions = {staff["service"]: staff["commit"], api["service"]: [api["commit"], second_commit]}
+        replay = graph(connection, READER, **request, versions=versions)
+        assert replay.status == "complete"
+        assert len(replay.paths) == 2
+        assert {path.relations[0].target.snapshot.commit for path in replay.paths} == set(versions[api["service"]])
+        for first, second in (path.relations for path in replay.paths):
+            assert first.snapshot.commit == staff["commit"]
+            assert first.evidence[0]["line"] == 21
+            assert first.target == second.source
+            assert second.snapshot == second.source.snapshot == second.target.snapshot
+            assert second.evidence[0]["line"] == 27
+
+        deployment = resolve_deployment(
+            connection, READER, service=api["service"], environment="demo-stage", at=instant,
+        )
+        assert deployment.status == "ambiguous_version"
+        detail_request = {"service": api["service"], "kind": "operation", "entity_id": detail["id"]}
+        roots = graph(connection, READER, **detail_request, versions=deployment)
+        assert {root.snapshot.commit for root in roots.roots} == set(versions[api["service"]])
+        assert len(roots.paths) == 2
+        field_replay = graph(
+            connection, READER, **detail_request, versions=versions, field_path=field["path"],
+            relation_kinds=("forward",),
+        )
+        assert [root.id for root in field_replay.roots] == [field["id"], field["id"]]
+        assert {path.relations[0].source.snapshot.commit for path in field_replay.paths} == set(versions[api["service"]])
+        assert graph(connection, READER, **request, versions={staff["service"]: staff["commit"]}) == default
+        assert graph(connection, READER, **request) == default
+
+        with psycopg.connect(db_dsn) as admin:
+            admin.execute("DELETE FROM dataset_reader WHERE dataset_id = %s", (api["service"],))
+        assert graph(connection, READER, **request, versions=versions) == GraphResult("no_version")
+        assert graph(connection, READER, **request, versions=versions | {api["service"]: "c" * 40}) == GraphResult(
+            "no_version",
+        )
+
+
+def test_dr_a9_selected_error_snapshot_rechecks_access(db_dsn, knowledge):
+    (_, staff, _), publish = knowledge
+    request = {"service": staff["service"], "kind": "error_code", "entity_id": staff["entities"][3]["id"],
+               "direction": "incoming", "relation_kinds": ("raises",)}
+    with publish(audiences=["staff"]) as connection:
+        versions = {staff["service"]: staff["commit"]}
+        result = graph(connection, READER, **request, versions=versions)
+        assert result.paths[0].relations[0].evidence[0]["line"] == 23
+        missing = graph(connection, READER, **request, versions={staff["service"]: "a" * 40})
+        with psycopg.connect(db_dsn) as admin:
+            admin.execute("DELETE FROM dataset_reader WHERE dataset_id = %s", (staff["service"],))
+        assert graph(connection, READER, **request, versions=versions) == missing == GraphResult("no_version")
 
 
 def test_dr_a10_field_paths_stop_on_cycles_and_report_coverage(knowledge):

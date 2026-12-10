@@ -42,7 +42,7 @@ INSERT INTO dataset_reader (dataset_id, consumer_id, purpose) VALUES
 
 本例授權 Bloodhound 跨兩個資料集追蹤欄位，Charlotte 只讀 `demo-diagnosis`。各產品的整合測試應依案例所需登記資料集與用途。使用服務自己的 CI 登入角色驗證、匯入及正式化快照。`import_snapshot` 內建格式與參照驗證，兩個消費系統的 CLI 驗收使用 DR-08 的命令。[快照格式與驗證](snapshots.md)
 
-先套用 Flyway `V5__deployment_release_label.sql`，再更新伺服器與 client library。設定下列範例所用的三個 CI 連線環境變數，對應前述 `demo_api_ci`、`demo_web_ci`、`demo_review_ci`。Charlotte 的合成部署紀錄以 `demo-claims-review` 示範並存、待正式化與回滾。部署流程有發布標籤時，傳入 `record_deployment(release=...)`。
+先套用 Flyway migration 至 `V6__graph_version_selection.sql`，再更新伺服器與 client library。設定下列範例所用的三個 CI 連線環境變數，對應前述 `demo_api_ci`、`demo_web_ci`、`demo_review_ci`。Charlotte 的合成部署紀錄以 `demo-claims-review` 示範並存、待正式化與回滾。部署流程有發布標籤時，傳入 `record_deployment(release=...)`。
 
 ```python
 from datetime import UTC, datetime
@@ -121,9 +121,9 @@ Bloodhound 用 `demo_bh_reader` 連線，指定 `demo-bloodhound` 與 `impact-an
 
 **BH-11 擷取器。** 將 Java 擷取結果輸出為 `snapshot-v2`。以 `{service}:{METHOD} {route_template}` 識別操作，為操作填 `effect` 與 `audiences`。將欄位輸出成 `schema_field`（`operation_id`、`direction`、`path`、`type`），為可查詢的欄位也標記受眾。跨服務關聯的端點填入 `service`，各筆證據保留檔案、行號或符號。欄位消費關聯從來源欄位指向消費端欄位，保留投影與別名。以 CLI `import`、`promote` 重播 A–H，並用 `graph` 查回案例 A 的消費關聯及證據行號。[Spring 擷取器範例](../../extractors/spring/README.md)
 
-**BH-12 影響查詢。** 從 `bloodhound_report` adapter 與分析器移除快照 JSON、`scope.json` 與舊索引讀取。先取起點操作，已知版本時傳入完整 commit，省略時取最新正式快照。後續用同一個 commit 查呼叫方或欄位消費者。若輸入是文字，可先用 `search` 指定 `kind="operation"`，取得操作 ID 及 `snapshot.commit`。跨服務節點使用各服務最新正式快照，報告應保留節點的 `ref.snapshot` 與關聯的 `snapshot`，供重驗及重播。[文字檢索](search.md)
+**BH-12 影響查詢。** 從 `bloodhound_report` adapter 與分析器移除快照 JSON、`scope.json` 與舊索引讀取。先取起點操作，已知版本時傳入完整 commit，省略時取最新正式快照。若輸入是文字，可先用 `search` 指定 `kind="operation"`，取得操作 ID 及 `snapshot.commit`。只傳 `commit` 時會固定起點服務，跨服務端點依預設版本規則解析。[文字檢索](search.md)
 
-影響報告若以環境與事發時間為輸入，可依下方 CH-11 解析起點服務，將 `snapshot.commit` 傳入 `get` 或 `graph`。
+重播部署時，依下方 CH-11 用相同環境與時間解析每個涉及的服務。確認各服務的候選都有可用快照後，將各次解析的 `candidate.snapshot` 合併為清單，傳入 `graph(versions=snapshots)`。已知 commit 時也可直接傳入 `{service: commit}`，並存版本可用陣列。選擇集須包含起點服務，走訪範圍以集合中的服務與快照為限。`versions` 與 `commit` 擇一使用。保留各路徑的起點、端點與關聯所屬快照，讓報告可辨識每個並存版本。所選快照缺失、尚未就緒或無權讀取時，回傳 `no_version`。
 
 ```python
 from dogstack.graph import graph
@@ -191,6 +191,8 @@ if resolution.status == "complete":
 ```
 
 範例的 `raises` 證據位於 `demo/ReviewController.java` 第 23 行，`implements` 指向 `demo-claims-review:GET /demo/review/claims/{claimId}`。以 `rg Locator charlotte/ tests/` 檢查移除結果，逐案比對 C1–C6 定位摘要。回應為 `partial_coverage` 時，呈現已讀到的證據，並把 `coverage_gaps` 與路徑停止理由列進報告。
+
+若已有錯誤碼實體 ID，可用 `graph(kind="error_code", entity_id=..., direction="incoming", relation_kinds=("raises",), versions=resolution)`，一次取得該服務所有可用候選快照的定位路徑。若要繼續走訪其他服務，將相同事發時間各次解析的候選快照合併後傳入 `versions`，用路徑上的快照參照標記證據版本。
 
 **CH-13 與 CH-14 授權及整合驗收。** 用上述 Corgi 授權建立固定用途的讀者身分。以本機 PostgreSQL 和合成資料集重播 C1–C9，包含 C9 與下方存取控管驗收。C4 逐欄比對改寫前後的輸出，分別驗證精確版本、並存、回滾、快照尚未正式化。跑既有測試，並在 Charlotte devlog 記錄命令與結果。
 

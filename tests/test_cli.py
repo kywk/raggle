@@ -96,7 +96,9 @@ def test_cli_publishes_and_queries_with_database_roles(db_dsn, role_dsn):
         assert denied == {"status": "no_version", "snapshot": None, "entities": []}
 
         impact = run_cli(reader_dsn, "graph", *operation_args, "--direction", "incoming",
-                         "--relation-kind", "uses", "--relation-kind", "call", "--max-depth", "2", reader=READER_ENV)
+                         "--relation-kind", "uses", "--relation-kind", "call", "--max-depth", "2",
+                         "--versions", json.dumps({service: commit, web_ref.service: [web_ref.commit]}),
+                         reader=READER_ENV)
         assert impact["status"] == "complete"
         edge = impact["paths"][0]["relations"][0]
         assert (edge["kind"], edge["source"]["kind"], edge["evidence"][0]["line"]) == ("uses", "feature", 19)

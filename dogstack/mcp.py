@@ -120,11 +120,17 @@ def _server(
         ctx: Context, service: str, kind: str, entity_id: str, commit: str | None = None,
         relation_kinds: tuple[str, ...] | None = None, direction: relations.Direction = "outgoing",
         max_depth: int = 1, field_path: str | None = None,
+        versions: dict[str, str | list[str]] | list[relations.SnapshotVersion | None] | None = None,
     ) -> dict[str, Any]:
-        """Trace visible relations and evidence. Field paths start from an operation."""
+        """Trace visible relations and evidence. Field paths start from an operation.
+
+        Use versions instead of commit to select every service version, including the root.
+        Pass a service-to-commit map (lists for concurrent versions) or deployment snapshot refs.
+        """
         return await execute(
             ctx, relations.graph, service=service, kind=kind, entity_id=entity_id, commit=commit,
             relation_kinds=relation_kinds, direction=direction, max_depth=max_depth, field_path=field_path,
+            versions=versions,
         )
 
     @server.tool(annotations=readonly)

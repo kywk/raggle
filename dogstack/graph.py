@@ -1,15 +1,16 @@
 """Traverse authorized knowledge relations and locate error sources."""
 
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
-from typing import Literal
+from typing import Literal, TypedDict
 
 from psycopg import Connection
 from psycopg.rows import dict_row, tuple_row
 
 from dogstack.access import ReaderIdentity, ReadScope, authorized_read
+from dogstack.deployment import DeploymentResolution
 from dogstack.read import _read_evidence, _select_entities
 from dogstack.store import SnapshotRef
 
@@ -73,6 +74,18 @@ class GraphResult:
 Rules = Callable[[str], tuple[Direction, tuple[str, ...] | None]]
 
 
+class SnapshotVersion(TypedDict):
+    service: str
+    commit: str
+
+
+VersionSelection = (
+    Mapping[str, str | Sequence[str]]
+    | Sequence[SnapshotVersion | SnapshotRef | None]
+    | DeploymentResolution
+)
+
+
 def graph(
     connection: Connection,
     reader: ReaderIdentity,
@@ -85,30 +98,104 @@ def graph(
     direction: Direction = "outgoing",
     max_depth: int = 1,
     field_path: str | None = None,
+    versions: VersionSelection | None = None,
 ) -> GraphResult:
-    """Read paths from an entity or from an operation's matching schema fields."""
+    """Read paths from an entity or from an operation's matching schema fields.
+
+    An explicit version selection includes the root service and every service to traverse.
+    """
     if direction not in ("incoming", "outgoing", "both"):
         raise ValueError("direction must be incoming, outgoing, or both")
     if type(max_depth) is not int or not 0 <= max_depth <= MAX_DEPTH:
         raise ValueError(f"max_depth must be an integer between 0 and {MAX_DEPTH}")
     if field_path is not None and (kind != "operation" or not field_path):
         raise ValueError("field_path requires an operation and a nonempty path")
+    if versions is not None and commit is not None:
+        raise ValueError("commit and versions are mutually exclusive")
 
     with authorized_read(connection, reader, "graph") as scope:
         if scope is None:
             return GraphResult("no_version")
-        root = _select_entities(scope, service, commit, kind=kind, entity_id=entity_id)
-        if root.snapshot is None:
-            return GraphResult("no_version")
-        if field_path is not None:
-            root = _select_entities(
-                scope, service, root.snapshot.commit, kind="schema_field",
-                attributes={"operation_id": entity_id, "path": field_path},
-            )
-            if root.snapshot is None:
+        selected = None
+        root_commits = (commit,)
+        if versions is not None:
+            selected = _select_versions(scope, versions)
+            root_commits = tuple(snapshot.commit for snapshot in selected if snapshot.service == service)
+            if not root_commits:
                 return GraphResult("no_version")
-        roots = tuple(NodeRef(root.snapshot, row["kind"], row["id"]) for row in root.entities)
-        return _walk(scope, roots, max_depth, lambda _: (direction, relation_kinds))
+            scope.connection.execute(
+                "SELECT set_config('dogstack.graph_snapshots', %s::bigint[]::text, true)",
+                ([snapshot.snapshot_id for snapshot in selected],),
+            )
+        roots = []
+        for root_commit in root_commits:
+            root = _select_entities(scope, service, root_commit, kind=kind, entity_id=entity_id)
+            if root.snapshot is None:
+                continue
+            if field_path is not None:
+                root = _select_entities(
+                    scope, service, root.snapshot.commit, kind="schema_field",
+                    attributes={"operation_id": entity_id, "path": field_path},
+                )
+                if root.snapshot is None:
+                    continue
+            roots.extend(NodeRef(root.snapshot, row["kind"], row["id"]) for row in root.entities)
+        if not roots:
+            return GraphResult("no_version")
+        return _walk(scope, tuple(roots), max_depth, lambda _: (direction, relation_kinds), selected)
+
+
+def _version_pairs(versions: VersionSelection) -> set[tuple[str, str]]:
+    if isinstance(versions, DeploymentResolution):
+        versions = [candidate.snapshot for candidate in versions.candidates]
+    if isinstance(versions, Mapping):
+        if any(
+            not isinstance(commits, str) and (
+                not isinstance(commits, Sequence) or isinstance(commits, bytes) or not commits
+            )
+            for commits in versions.values()
+        ):
+            raise ValueError("each service requires a commit or a nonempty list of commits")
+        pairs = [
+            (service, commit)
+            for service, commits in versions.items()
+            for commit in ((commits,) if isinstance(commits, str) else commits)
+        ]
+    elif isinstance(versions, Sequence) and not isinstance(versions, (str, bytes)):
+        if any(snapshot is None for snapshot in versions):
+            return set()
+        pairs = []
+        for snapshot in versions:
+            if isinstance(snapshot, SnapshotRef):
+                pairs.append((snapshot.service, snapshot.commit))
+            elif isinstance(snapshot, Mapping):
+                pairs.append((snapshot.get("service"), snapshot.get("commit")))
+            else:
+                raise ValueError("each snapshot requires a service and commit")
+    else:
+        raise ValueError("versions must be a service-to-commit map or a snapshot collection")
+    if any(not isinstance(value, str) or not value for pair in pairs for value in pair):
+        raise ValueError("selected services and commits must be nonempty strings")
+    return set(pairs)
+
+
+def _select_versions(scope: ReadScope, versions: VersionSelection) -> tuple[SnapshotRef, ...]:
+    pairs = _version_pairs(versions)
+    if not pairs:
+        return ()
+    services, commits = zip(*sorted(pairs), strict=True)
+    with scope.connection.cursor(row_factory=tuple_row) as cursor:
+        cursor.execute(
+            """SELECT s.id, s.service_id, s.commit_sha, s.content_digest
+               FROM unnest(%s::text[], %s::text[]) AS requested(service_id, commit_sha)
+               JOIN snapshot AS s USING (service_id, commit_sha)
+               JOIN service AS svc ON svc.id = s.service_id
+               WHERE svc.dataset_id = ANY(%s)
+               ORDER BY s.service_id, s.commit_sha""",
+            (list(services), list(commits), list(scope.dataset_ids)),
+        )
+        selected = tuple(SnapshotRef(*row) for row in cursor)
+    return selected if len(selected) == len(pairs) else ()
 
 
 def _error_rules(kind: str) -> tuple[Direction, tuple[str, ...]]:
@@ -156,15 +243,15 @@ def _adjacent(
     current: NodeRef,
     direction: Direction,
     kinds: tuple[str, ...] | None,
-    released: dict[str, SnapshotRef],
+    endpoints: tuple[SnapshotRef, ...],
     selected: dict[int, SnapshotRef],
 ) -> tuple[tuple[GraphRelation, NodeRef], ...]:
     if kinds == () or current.kind == "evidence":
         return ()
     with scope.connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
-            """WITH releases AS (
-                   SELECT * FROM unnest(%(services)s::text[], %(released)s::bigint[]) AS v(service, id)
+            """WITH versions AS (
+                   SELECT * FROM unnest(%(services)s::text[], %(versions)s::bigint[]) AS v(service, id)
                ), nearby AS (
                    SELECT r.*,
                           CASE WHEN r.source_service = owner.service_id THEN owner.id ELSE src.id END AS source_snapshot,
@@ -174,8 +261,8 @@ def _adjacent(
                           %(incoming)s AND (r.target_service, r.target_kind, r.target_id)
                               = (%(service)s, %(kind)s, %(id)s) AS from_target
                    FROM relation AS r JOIN snapshot AS owner ON owner.id = r.snapshot_id
-                   LEFT JOIN releases AS src ON src.service = r.source_service
-                   LEFT JOIN releases AS dst ON dst.service = r.target_service
+                   LEFT JOIN versions AS src ON src.service = r.source_service AND src.service <> owner.service_id
+                   LEFT JOIN versions AS dst ON dst.service = r.target_service AND dst.service <> owner.service_id
                    WHERE r.snapshot_id = ANY(%(selected)s)
                      AND (%(kinds)s::text[] IS NULL OR r.kind = ANY(%(kinds)s))
                      AND ((%(outgoing)s AND (r.source_service, r.source_kind, r.source_id)
@@ -193,9 +280,9 @@ def _adjacent(
                  AND (dst.id IS NOT NULL OR n.target_kind = 'evidence')
                  AND ((n.from_source AND n.source_snapshot = %(current)s)
                       OR (n.from_target AND n.target_snapshot = %(current)s))
-               ORDER BY n.snapshot_id, n.ordinal""",
+               ORDER BY n.snapshot_id, n.ordinal, n.source_snapshot, n.target_snapshot""",
             {
-                "services": list(released), "released": [item.snapshot_id for item in released.values()],
+                "services": [item.service for item in endpoints], "versions": [item.snapshot_id for item in endpoints],
                 "selected": list(selected), "current": current.snapshot.snapshot_id,
                 "service": current.snapshot.service, "kind": current.kind, "id": current.id,
                 "outgoing": direction != "incoming", "incoming": direction != "outgoing",
@@ -214,16 +301,22 @@ def _adjacent(
         return tuple(adjacent)
 
 
-def _walk(scope: ReadScope, roots: tuple[NodeRef, ...], max_depth: int, rules: Rules) -> GraphResult:
-    released = _released_versions(scope)
-    root_snapshot = roots[0].snapshot
-    versions = released | {root_snapshot.service: root_snapshot}
-    selected = {snapshot.snapshot_id: snapshot for snapshot in versions.values()}
+def _walk(
+    scope: ReadScope, roots: tuple[NodeRef, ...], max_depth: int, rules: Rules,
+    versions: tuple[SnapshotRef, ...] | None = None,
+) -> GraphResult:
+    endpoints = versions
+    if endpoints is None:
+        released = _released_versions(scope)
+        root_snapshot = roots[0].snapshot
+        versions = tuple((released | {root_snapshot.service: root_snapshot}).values())
+        endpoints = tuple(released.values())
+    selected = {snapshot.snapshot_id: snapshot for snapshot in versions}
 
     @cache
     def adjacent(node: NodeRef) -> tuple[tuple[GraphRelation, NodeRef], ...]:
         direction, kinds = rules(node.kind)
-        return _adjacent(scope, node, direction, kinds, released, selected)
+        return _adjacent(scope, node, direction, kinds, endpoints, selected)
 
     paths = []
     visited: dict[SnapshotRef, set[NodeRef]] = defaultdict(set)
@@ -315,14 +408,13 @@ def _materialize(
     resolved_edges = {}
     for path in paths:
         for edge in path.relations:
-            key = (edge.snapshot, edge.ordinal)
-            if key not in resolved_edges:
+            if edge not in resolved_edges:
                 evidence = evidence_by_snapshot[edge.snapshot]
-                resolved_edges[key] = replace(
+                resolved_edges[edge] = replace(
                     edge, evidence=tuple(evidence[key] for key in edge.evidence_ids if key in evidence),
                 )
     paths = tuple(
-        replace(path, relations=tuple(resolved_edges[edge.snapshot, edge.ordinal] for edge in path.relations))
+        replace(path, relations=tuple(resolved_edges[edge] for edge in path.relations))
         for path in paths
     )
     if coverage_gaps or any(path.stop_reason == "depth_limit" for path in paths):
