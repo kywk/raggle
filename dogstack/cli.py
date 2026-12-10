@@ -78,7 +78,7 @@ def _resolve_deployment(connection, args):
     return resolve_deployment(
         connection, _reader(args), environment=args.environment, service=args.service, at=args.at,
         instance=args.instance, artifact=args.artifact,
-    )
+    ).to_json_dict()
 
 
 def _import_snapshot(connection, args):

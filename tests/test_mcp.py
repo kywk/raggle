@@ -1,5 +1,6 @@
 import asyncio
 import sys
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from secrets import token_urlsafe
@@ -41,6 +42,7 @@ def test_mcp_transports_map_tools_and_audit_denied_grants(db_dsn, role_dsn):
     api = read_json(API)
     service, commit = api["service"], api["commit"]
     started = datetime(2025, 1, 1, tzinfo=UTC)
+    ended = started.replace(day=2)
     with psycopg.connect(db_dsn) as admin:
         admin.execute("INSERT INTO dataset VALUES ('demo-knowledge', 'demo-owner')")
         admin.execute("INSERT INTO service VALUES (%s, 'demo-knowledge')", (service,))
@@ -48,7 +50,7 @@ def test_mcp_transports_map_tools_and_audit_denied_grants(db_dsn, role_dsn):
         promote_snapshot(admin, service, commit)
         record_deployment(
             admin, environment="demo-stage", service=service, artifact="demo-build",
-            commit=commit, started_at=started, instance="demo-instance",
+            commit=commit, started_at=started, ended_at=ended, instance="demo-instance", release="demo-v1",
         )
 
     def register(admin, role):
@@ -117,7 +119,18 @@ def test_mcp_transports_map_tools_and_audit_denied_grants(db_dsn, role_dsn):
             assert result("resolve_deployment", {
                 "environment": "demo-stage", "service": service, "at": started.isoformat(),
                 "instance": "demo-instance", "artifact": "demo-build",
-            })["candidates"][0]["commit"] == commit
+            }) == {
+                "status": "complete", "reason": "one_active_version",
+                "candidates": [{
+                    "commit": commit, "artifacts": ["demo-build"], "snapshot": asdict(ref),
+                    "started_at": started.isoformat(), "ended_at": ended.isoformat(), "instance": "demo-instance",
+                    "artifact": "demo-build", "release": "demo-v1",
+                    "snapshot_metadata": {
+                        "service": service, "repo": api["repo"], "commit": commit, "snapshot_ref": commit,
+                        "content_digest": ref.content_digest, "extractor": api["extractor"],
+                    },
+                }],
+            }
             assert result("export_catalog", {})["source_snapshots"][0]["snapshot_ref"] == commit
 
             denied = call("search", args, auth={"Authorization": f"Bearer {token_urlsafe()}"})
@@ -140,6 +153,7 @@ def test_mcp_transports_map_tools_and_audit_denied_grants(db_dsn, role_dsn):
             "SELECT action, user_id, project_id, workspace_id, task_id, snapshot_ids FROM access_audit ORDER BY id"
         ).fetchall()
     assert audit[0] == ("search", "demo-reader", "demo-project", "demo-workspace", "demo-task", [ref.snapshot_id])
+    assert ("resolve_deployment", "demo-reader", "demo-project", "demo-workspace", "demo-task", [ref.snapshot_id]) in audit
     assert audit.count(("mcp_denied_bearer", "", "", "", None, [])) == 2
     assert audit.count(("mcp_denied_grant", "", "", "", None, [])) == 2
     assert ("mcp_denied_expired", "demo-reader", "demo-project", "demo-workspace", "demo-task", []) in audit

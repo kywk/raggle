@@ -43,6 +43,7 @@ def test_cli_publishes_and_queries_with_database_roles(db_dsn, role_dsn):
     api, web = read_json(API), read_json(WEB)
     service, commit = api["service"], api["commit"]
     started = datetime(2025, 1, 1, tzinfo=UTC)
+    ended = started.replace(day=2)
     with psycopg.connect(db_dsn) as admin:
         admin.execute("INSERT INTO dataset VALUES ('demo-knowledge', 'demo-owner')")
         for snapshot in (api, web):
@@ -51,7 +52,7 @@ def test_cli_publishes_and_queries_with_database_roles(db_dsn, role_dsn):
         promote_snapshot(admin, web_ref.service, web_ref.commit)
         record_deployment(
             admin, environment="demo-stage", service=service, artifact="demo-build",
-            commit=commit, started_at=started, instance="demo-instance",
+            commit=commit, started_at=started, ended_at=ended, instance="demo-instance", release="demo-v1",
         )
 
     def register_ci(admin, role):
@@ -107,7 +108,15 @@ def test_cli_publishes_and_queries_with_database_roles(db_dsn, role_dsn):
         )
         assert deployment == {
             "status": "complete", "reason": "one_active_version",
-            "candidates": [{"commit": commit, "artifacts": ["demo-build"], "snapshot": snapshot}],
+            "candidates": [{
+                "commit": commit, "artifacts": ["demo-build"], "snapshot": snapshot,
+                "started_at": started.isoformat(), "ended_at": ended.isoformat(), "instance": "demo-instance",
+                "artifact": "demo-build", "release": "demo-v1",
+                "snapshot_metadata": {
+                    "service": service, "repo": api["repo"], "commit": commit, "snapshot_ref": commit,
+                    "content_digest": snapshot["content_digest"], "extractor": api["extractor"],
+                },
+            }],
         }
 
     with psycopg.connect(db_dsn) as admin:
