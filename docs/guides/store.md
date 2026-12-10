@@ -18,6 +18,21 @@ Flyway 使用資料表擁有者遷移 schema。部署端依經 MR 審核的私�
 
 以消費系統自己的資料庫登入角色連線，從已驗證的呼叫身分建立 `ReaderIdentity`。每次呼叫使用閒置連線，client library 會建立讀取交易，即時檢查綁定、用途、資料集及受眾，並寫入含任務識別及命中快照的稽核紀錄。無法取得的資源一律回傳 `no_version`。
 
-- Bloodhound 可先以 `dogstack.read.read_entity` 讀取版本內的實體。用已知實體 ID 和 commit 重查即可在使用快取參照前重新授權。後續的關聯查詢可在 `dogstack.access.authorized_read` 內執行並登記命中快照。
-- Charlotte 可用 `dogstack.deployment.resolve_deployment` 傳入環境、服務、事發時間及選填的實例或產物。部署紀錄已登記但快照還未正式化時回傳 `snapshot_not_ready`，同時命中多個 commit 則回傳 `ambiguous_version` 與候選。
+### Bloodhound
+
+用 `dogstack.read.get(connection, reader, service=service, kind="operation", entity_id=operation_id, commit=commit)` 取代快照檔直讀。`entities` 內含完整屬性及可見的原始碼證據。重用已保存的參照前，以相同服務、實體識別與 commit 重查。
+
+- 查詢使用某操作的功能或呼叫它的操作時，呼叫 `dogstack.graph.graph` 並傳入相同的實體參數、`direction="incoming"` 及 `relation_kinds=("uses", "call")`。
+- 追蹤欄位的消費者時，傳入 `field_path`、`direction="outgoing"`、`max_depth` 及 `relation_kinds=("read", "forward", "derive", "validate", "deserialize")`。欄位型別在 `nodes[].entity["attributes"]["type"]`，欄位路徑、投影與別名可從關聯及證據取得。
+- `max_depth` 預設為 1，可設為 0 至 16。每條路徑標記 `leaf`、`cycle` 或 `depth_limit`。循環路徑保留回到已造訪節點的最後一筆關聯。
+- `status` 為 `partial_coverage` 時，保留已找到的路徑並呈現 `coverage_gaps` 與停止理由。達到深度上限時也回傳 `partial_coverage`。`no_dependency` 表示在此次授權、版本及關聯篩選下沒有相依，且所走訪的範圍未回報缺口。起點不可用時回傳 `no_version`。
+
+### Charlotte
+
+先呼叫 `dogstack.deployment.resolve_deployment`，傳入環境、服務、事發時間及選填的實例或產物。部署紀錄已登記但快照還未正式化時會回傳 `snapshot_not_ready`。同時命中多個 commit 時，保留 `ambiguous_version` 與候選，待確認後再傳入 commit。
+
+以 `dogstack.graph.locate_error(connection, reader, service=service, code=error_code, commit=commit)` 取代 Locator。從 `raises` 關聯讀取拋出錯誤的符號與檔案行號，從同一路徑的 `implements` 取得可能拋出錯誤的操作。`nodes` 提供符號與操作的細節。若手上只有堆疊符號，呼叫 `dogstack.read.get` 並傳入 `kind="symbol"`、`symbol=stack_symbol` 及已解析的 commit。
+
+### 目錄包
+
 - 目錄包匯出可用 `dogstack.read.select_catalog_source` 取得具備授權的正式來源實體。目錄包格式見[規格](../requirements/spec.md#目錄包-v1權威定義)。
