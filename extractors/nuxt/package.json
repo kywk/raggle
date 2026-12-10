@@ -1,0 +1,13 @@
+{
+  "name": "dogstack-nuxt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.29.18",
+    "@vue/compiler-sfc": "^3.5.47"
+  }
+}

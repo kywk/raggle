@@ -1,0 +1,302 @@
+{
+  "schema_version": 2,
+  "service": "demo-nuxt-web",
+  "repo": "https://example.invalid/demo-nuxt-web",
+  "commit": "1111111111111111111111111111111111111111",
+  "extractor": {
+    "name": "dogstack-nuxt",
+    "version": "1.0.0"
+  },
+  "config_digest": "sha256:b320555e05e6366be2b7f75e2b14621f83c29f7139dac13215e91178821dec49",
+  "entities": [
+    {
+      "kind": "feature",
+      "id": "demo-nuxt-web:feature/(case)%2Fclaims%2F%5BclaimId%5D%2Findex",
+      "title": "理賠案件詳情",
+      "summary": "查看一筆合成案件。",
+      "keywords": [
+        "進度"
+      ],
+      "audiences": [
+        "staff"
+      ],
+      "required_roles": [
+        "claims"
+      ],
+      "feature_kind": "navigate",
+      "url_template": "/claims/{claimId}",
+      "evidence_ids": [
+        "app/pages/(case)/claims/[claimId]/index.vue:2:1:page-metadata"
+      ]
+    },
+    {
+      "kind": "feature",
+      "id": "demo-nuxt-web:feature/claims%2Findex",
+      "title": "理賠進度",
+      "summary": "查看已送件案件的進度。",
+      "keywords": [
+        "理賠",
+        "案件"
+      ],
+      "audiences": [
+        "policyholder"
+      ],
+      "required_roles": [],
+      "feature_kind": "navigate",
+      "url_template": "/claims",
+      "evidence_ids": [
+        "app/pages/claims/index.vue:2:1:page-metadata"
+      ]
+    },
+    {
+      "kind": "feature",
+      "id": "demo-nuxt-web:feature/claims%2Fnote",
+      "title": "新增案件備註",
+      "summary": "前往填寫備註的交易入口。",
+      "keywords": [],
+      "audiences": [
+        "policyholder"
+      ],
+      "required_roles": [],
+      "feature_kind": "transactional_entry",
+      "url_template": "/claims/{claimId}/note",
+      "evidence_ids": [
+        "app/pages/claims/note.vue:2:1:page-metadata"
+      ]
+    },
+    {
+      "kind": "operation",
+      "id": "demo-nuxt-web:GET /health",
+      "title": "GET /health",
+      "summary": "",
+      "keywords": [],
+      "audiences": [],
+      "method": "GET",
+      "route": "/health",
+      "effect": "write",
+      "evidence_ids": [
+        "app/pages/claims/index.vue:15:21:call-scan:read",
+        "app/pages/claims/note.vue:14:28:call-scan:write"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "uses",
+      "source": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/(case)%2Fclaims%2F%5BclaimId%5D%2Findex"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "demo-claims-api:GET /demo/claims/{claimId}",
+        "service": "demo-claims-api"
+      },
+      "evidence_ids": [
+        "app/pages/(case)/claims/[claimId]/index.vue:14:22:call-scan:read"
+      ]
+    },
+    {
+      "kind": "uses",
+      "source": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/claims%2Findex"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "demo-claims-api:POST /demo/claims/search",
+        "service": "demo-claims-api"
+      },
+      "evidence_ids": [
+        "app/pages/claims/index.vue:12:22:call-scan:read",
+        "app/pages/claims/index.vue:13:20:call-scan:read"
+      ]
+    },
+    {
+      "kind": "uses",
+      "source": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/claims%2Findex"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "demo-fallback-api:GET /api/claimstore",
+        "service": "demo-fallback-api"
+      },
+      "evidence_ids": [
+        "app/pages/claims/index.vue:14:22:call-scan:read"
+      ]
+    },
+    {
+      "kind": "uses",
+      "source": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/claims%2Findex"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "demo-nuxt-web:GET /health"
+      },
+      "evidence_ids": [
+        "app/pages/claims/index.vue:15:21:call-scan:read"
+      ]
+    },
+    {
+      "kind": "uses",
+      "source": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/claims%2Fnote"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "demo-claims-api:PATCH /demo/claims/{claimId}/note",
+        "service": "demo-claims-api"
+      },
+      "evidence_ids": [
+        "app/pages/claims/note.vue:13:20:call-scan:write"
+      ]
+    },
+    {
+      "kind": "uses",
+      "source": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/claims%2Fnote"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "demo-nuxt-web:GET /health"
+      },
+      "evidence_ids": [
+        "app/pages/claims/note.vue:14:28:call-scan:write"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "app/pages/(case)/claims/[claimId]/index.vue:2:1:page-metadata",
+      "file": "app/pages/(case)/claims/[claimId]/index.vue",
+      "line": 2,
+      "method": "page-metadata"
+    },
+    {
+      "id": "app/pages/(case)/claims/[claimId]/index.vue:14:22:call-scan:read",
+      "file": "app/pages/(case)/claims/[claimId]/index.vue",
+      "line": 14,
+      "method": "call-scan:read"
+    },
+    {
+      "id": "app/pages/(case)/claims/[claimId]/index.vue:16:21:call-scan:read",
+      "file": "app/pages/(case)/claims/[claimId]/index.vue",
+      "line": 16,
+      "method": "call-scan:read"
+    },
+    {
+      "id": "app/pages/(case)/claims/[claimId]/index.vue:18:22:call-scan:read",
+      "file": "app/pages/(case)/claims/[claimId]/index.vue",
+      "line": 18,
+      "method": "call-scan:read"
+    },
+    {
+      "id": "app/pages/(case)/claims/[claimId]/index.vue:19:24:call-scan:read",
+      "file": "app/pages/(case)/claims/[claimId]/index.vue",
+      "line": 19,
+      "method": "call-scan:read"
+    },
+    {
+      "id": "app/pages/claims/index.vue:2:1:page-metadata",
+      "file": "app/pages/claims/index.vue",
+      "line": 2,
+      "method": "page-metadata"
+    },
+    {
+      "id": "app/pages/claims/index.vue:12:22:call-scan:read",
+      "file": "app/pages/claims/index.vue",
+      "line": 12,
+      "method": "call-scan:read"
+    },
+    {
+      "id": "app/pages/claims/index.vue:13:20:call-scan:read",
+      "file": "app/pages/claims/index.vue",
+      "line": 13,
+      "method": "call-scan:read"
+    },
+    {
+      "id": "app/pages/claims/index.vue:14:22:call-scan:read",
+      "file": "app/pages/claims/index.vue",
+      "line": 14,
+      "method": "call-scan:read"
+    },
+    {
+      "id": "app/pages/claims/index.vue:15:21:call-scan:read",
+      "file": "app/pages/claims/index.vue",
+      "line": 15,
+      "method": "call-scan:read"
+    },
+    {
+      "id": "app/pages/claims/note.vue:2:1:page-metadata",
+      "file": "app/pages/claims/note.vue",
+      "line": 2,
+      "method": "page-metadata"
+    },
+    {
+      "id": "app/pages/claims/note.vue:13:20:call-scan:write",
+      "file": "app/pages/claims/note.vue",
+      "line": 13,
+      "method": "call-scan:write"
+    },
+    {
+      "id": "app/pages/claims/note.vue:14:28:call-scan:write",
+      "file": "app/pages/claims/note.vue",
+      "line": 14,
+      "method": "call-scan:write"
+    },
+    {
+      "id": "app/pages/unresolved.vue:2:1:page-metadata",
+      "file": "app/pages/unresolved.vue",
+      "line": 2,
+      "method": "page-metadata"
+    }
+  ],
+  "coverage_gaps": [
+    {
+      "kind": "dynamic_call",
+      "reason": "queryDemo 的路徑無法靜態解析。",
+      "evidence_ids": [
+        "app/pages/(case)/claims/[claimId]/index.vue:16:21:call-scan:read"
+      ],
+      "scope": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/(case)%2Fclaims%2F%5BclaimId%5D%2Findex"
+      }
+    },
+    {
+      "kind": "dynamic_call",
+      "reason": "queryDemo 的 HTTP 方法無法靜態解析。",
+      "evidence_ids": [
+        "app/pages/(case)/claims/[claimId]/index.vue:18:22:call-scan:read"
+      ],
+      "scope": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/(case)%2Fclaims%2F%5BclaimId%5D%2Findex"
+      }
+    },
+    {
+      "kind": "unmapped_call",
+      "reason": "queryDemo 的路徑沒有對應的服務前綴。",
+      "evidence_ids": [
+        "app/pages/(case)/claims/[claimId]/index.vue:19:24:call-scan:read"
+      ],
+      "scope": {
+        "kind": "feature",
+        "id": "demo-nuxt-web:feature/(case)%2Fclaims%2F%5BclaimId%5D%2Findex"
+      }
+    },
+    {
+      "kind": "dynamic_route",
+      "reason": "無法靜態解析功能的路由樣板。",
+      "evidence_ids": [
+        "app/pages/unresolved.vue:2:1:page-metadata"
+      ]
+    }
+  ]
+}
