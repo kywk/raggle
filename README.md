@@ -4,6 +4,19 @@
 
 > **重建中**：snapshot-v1（SQLite、只用標準庫）已由 [ADR 0001](docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md) 取代，改為 PostgreSQL 上的實體＋關聯模型；不做遷移與向下相容。`docs/guides/` 下的 v1 指南與 `docs/tracking/handoff/` 為歷史紀錄，待重建完成後改寫或移除。
 
+## 本機開發
+
+使用 Python 3.12 以上與 `uv`。資料庫測試需要 PostgreSQL 16 以上，將 `DOGSTACK_TEST_DSN` 設為維護資料庫的連線資訊，連線角色須有 `CREATEDB` 權限。
+
+```sh
+uv sync
+uv run pytest tests/test_migrations.py
+```
+
+`db_dsn` fixture 為每個測試建立獨立資料庫，依版本順序套用 `db/migrations/` 的 SQL，並在測試結束後刪除該資料庫。未設定 `DOGSTACK_TEST_DSN` 時，使用該 fixture 的測試會略過。
+
+正式環境從專案根目錄執行 Flyway CLI。Flyway 讀取 `flyway.toml`，請由部署端設定 `FLYWAY_URL`（JDBC URL）、`FLYWAY_USER` 與 `FLYWAY_PASSWORD`，再執行 `flyway migrate`。
+
 ## 文件入口
 
 | 文件 | 內容 |

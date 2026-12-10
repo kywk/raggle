@@ -5,6 +5,9 @@ __pycache__/
 
 # 本機試點、部署設定、驗收產物及測試資料庫
 /.local/
+/.venv/
+/*.egg-info/
+/pm-progress.json
 .env
 .env.*
 !.env.example

@@ -1,1 +1,1 @@
-"""Dogstack snapshot exchange contract."""
+"""Dogstack software knowledge base."""
