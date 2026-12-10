@@ -33,7 +33,8 @@ def db_dsn() -> Iterator[str]:
     if not admin_dsn:
         pytest.skip("Set DOGSTACK_TEST_DSN to a PostgreSQL maintenance database with CREATEDB access")
 
-    name = f"ds-core-{uuid4().hex}"
+    prefix = os.environ.get("DOGSTACK_TEST_DB_PREFIX", "ds-core")
+    name = f"{prefix}-{uuid4().hex}"
     identifier = sql.Identifier(name)
     with psycopg.connect(admin_dsn, autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(identifier))
