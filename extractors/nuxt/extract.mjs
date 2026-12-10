@@ -3,6 +3,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfig } from "./config.mjs";
 import { scanPage } from "./scan-page.mjs";
+import { createSourceLoader } from "./source.mjs";
+import { tracePage } from "./trace-calls.mjs";
 
 const { name, version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
@@ -46,6 +48,7 @@ export function extractSnapshot(root, configBytes, commit) {
   const config = parseConfig(configBytes);
   const { service, repo, pagesDir, excludedPrefixes } = config;
   const directory = join(root, pagesDir);
+  const loader = createSourceLoader(root, config);
   const entities = [];
   const relations = [];
   const coverageGaps = [];
@@ -55,8 +58,7 @@ export function extractSnapshot(root, configBytes, commit) {
   for (const relativeFile of [...pageFiles(directory, excludedPrefixes)].sort()) {
     const stem = relativeFile.slice(0, -".vue".length);
     const file = pagesDir + "/" + relativeFile;
-    const source = readFileSync(join(root, file), "utf8");
-    const { feature, calls, gaps } = scanPage(source, file, stem, config);
+    const { feature, calls, gaps } = scanPage(file, stem, tracePage(file, loader, config), config);
     let reference;
     if (feature) {
       const id = `${service}:feature/${encodeURIComponent(stem)}`;
@@ -67,8 +69,8 @@ export function extractSnapshot(root, configBytes, commit) {
     }
 
     const uses = new Map();
-    for (const { operation, location, method } of calls) {
-      const evidenceId = recordEvidence(evidence, file, method, location);
+    for (const { operation, file: callFile, location, method } of calls) {
+      const evidenceId = recordEvidence(evidence, callFile, method, location);
       const id = `${operation.service}:${operation.method} ${operation.route}`;
       if (!uses.has(id)) {
         const target = { kind: "operation", id };
@@ -80,9 +82,10 @@ export function extractSnapshot(root, configBytes, commit) {
     }
     relations.push(...uses.values());
 
-    for (const { kind, reason, location, method } of gaps) {
-      const evidenceId = recordEvidence(evidence, file, method, location);
-      const gap = { kind, reason, evidence_ids: [evidenceId] };
+    for (const { kind, reason, file: gapFile, location, method, chain = [] } of gaps) {
+      const evidenceId = recordEvidence(evidence, gapFile, method, location);
+      const chainIds = chain.map((site) => recordEvidence(evidence, site.file, "call-chain", site.location));
+      const gap = { kind, reason, evidence_ids: [evidenceId, ...new Set(chainIds)] };
       if (reference) gap.scope = reference;
       coverageGaps.push(gap);
     }

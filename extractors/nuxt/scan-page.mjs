@@ -1,23 +1,9 @@
-import { parse as parseScript } from "@babel/parser";
-import { parse as parseVue } from "@vue/compiler-sfc";
 import { httpMethod } from "./config.mjs";
 import { fileRoute, mapOperation, normalizeRoute, overrideRoute } from "./routes.mjs";
+import { stringValue, unwrap } from "./source.mjs";
 
 const AUDIENCES = new Set(["policyholder", "sales_agent", "staff"]);
 const FEATURE_KINDS = new Set(["navigate", "transactional_entry"]);
-
-function unwrap(node) {
-  while (["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"].includes(node?.type)) {
-    node = node.expression;
-  }
-  return node;
-}
-
-function stringValue(node) {
-  const value = unwrap(node);
-  if (value?.type === "StringLiteral") return value.value;
-  if (value?.type === "TemplateLiteral" && value.expressions.length === 0) return value.quasis[0].value.cooked;
-}
 
 // Dynamic keys and spreads may override any field, so the object's keys must be static.
 function objectProperties(node) {
@@ -55,23 +41,6 @@ function assistantMetadata(node) {
   return { title, summary, keywords, audiences, required_roles: requiredRoles, feature_kind: featureKind };
 }
 
-function collectCalls(node, calls, wrappers) {
-  if (!node?.type) return;
-  if (node.type === "CallExpression" || node.type === "OptionalCallExpression") {
-    const callee = unwrap(node.callee);
-    if (callee?.type === "Identifier" && (callee.name === "definePageMeta" || wrappers.has(callee.name))) {
-      calls.push({ name: callee.name, arguments: node.arguments, location: node.loc.start });
-    }
-  }
-  for (const child of Object.values(node)) {
-    if (Array.isArray(child)) {
-      for (const item of child) collectCalls(item, calls, wrappers);
-    } else {
-      collectCalls(child, calls, wrappers);
-    }
-  }
-}
-
 function memberName(node) {
   if (node?.type !== "MemberExpression") return null;
   return node.computed ? stringValue(node.property) : node.property.name;
@@ -94,85 +63,53 @@ function requestPath(node) {
   return path;
 }
 
-function resolveCall(call, wrapper, mappings) {
-  const [pathArgument, optionsArgument] = call.arguments;
+function resolveCall(name, [pathArgument, optionsArgument], wrapper, mappings) {
   const path = requestPath(pathArgument);
   const route = path && normalizeRoute(path.split(/[?#]/u, 1)[0]);
-  if (!route) return ["dynamic_call", `${call.name} 的路徑無法靜態解析。`];
+  if (!route) return ["dynamic_call", `${name} 的路徑無法靜態解析。`];
 
   const options = optionsArgument ? objectProperties(optionsArgument) : new Map();
   const method = options?.has("method") ? httpMethod(stringValue(options.get("method"))) : wrapper.method;
-  if (!options || !method) return ["dynamic_call", `${call.name} 的 HTTP 方法無法靜態解析。`];
+  if (!options || !method) return ["dynamic_call", `${name} 的 HTTP 方法無法靜態解析。`];
 
   const operation = mapOperation(route, mappings);
-  if (!operation) return ["unmapped_call", `${call.name} 的路徑沒有對應的服務前綴。`];
+  if (!operation) return ["unmapped_call", `${name} 的路徑沒有對應的服務前綴。`];
   return { ...operation, method, effect: wrapper.effect };
 }
 
-export function scanPage(source, file, stem, { wrappers, mappings }) {
-  const { descriptor, errors } = parseVue(source, { filename: file, sourceMap: false });
-  const gaps = [];
-  const addGap = (kind, reason, location, method) => gaps.push({ kind, reason, location, method });
-  if (errors.length) {
-    const start = errors[0].loc?.start;
-    const location = start && { line: start.line, column: start.column - 1 };
-    addGap("page_parse_error", "無法解析 Vue 元件。", location, "page-parse");
-    return { gaps, calls: [] };
-  }
-
-  const calls = [];
-  for (const block of [descriptor.script, descriptor.scriptSetup].filter(Boolean)) {
-    const lang = block.lang ?? "js";
-    const { line, column } = block.loc.start;
-    if (block.src || !["js", "ts", "jsx", "tsx"].includes(lang)) {
-      addGap("unsupported_script", "無法掃描此指令碼類型或外部來源。", { line, column: column - 1 }, "page-parse");
-      continue;
-    }
-    try {
-      const plugins = [];
-      if (lang.startsWith("ts")) plugins.push("typescript");
-      if (lang.endsWith("x")) plugins.push("jsx");
-      const ast = parseScript(block.content, { sourceType: "module", startLine: line, startColumn: column - 1, plugins });
-      collectCalls(ast.program, calls, wrappers);
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
-      addGap("page_parse_error", "無法解析頁面的 JavaScript 或 TypeScript。", error.loc, "page-parse");
-    }
-  }
-  calls.sort((a, b) => a.location.line - b.location.line || a.location.column - b.location.column);
-
-  const declarations = calls.filter(({ name }) => name === "definePageMeta");
-  const requests = calls.filter(({ name }) => wrappers.has(name));
+export function scanPage(file, stem, { declarations, requests, gaps }, { wrappers, mappings }) {
+  const addGap = (kind, reason, site) => gaps.push({ ...site, kind, reason });
+  const metadataSite = (location) => ({ file, location, method: "page-metadata" });
+  declarations.sort((a, b) => a.location.line - b.location.line || a.location.column - b.location.column);
   const declaration = declarations[0];
   const properties = declaration ? objectProperties(declaration.arguments[0]) : new Map();
   let feature;
   if (declarations.length > 1 || !properties) {
-    addGap("invalid_assistant_metadata", "無法判定唯一的 definePageMeta 物件。", declaration.location, "page-metadata");
+    addGap("invalid_assistant_metadata", "無法判定唯一的 definePageMeta 物件。", metadataSite(declaration.location));
   } else if (properties.has("assistant")) {
     const metadata = assistantMetadata(properties.get("assistant"));
     const path = stringValue(properties.get("path"));
     const route = properties.has("path") ? path && overrideRoute(path) : fileRoute(stem);
     if (!metadata) {
-      addGap("invalid_assistant_metadata", "assistant 宣告的必要欄位或值無效。", declaration.location, "page-metadata");
+      addGap("invalid_assistant_metadata", "assistant 宣告的必要欄位或值無效。", metadataSite(declaration.location));
     } else if (!route) {
-      addGap("dynamic_route", "無法靜態解析功能的路由樣板。", declaration.location, "page-metadata");
+      addGap("dynamic_route", "無法靜態解析功能的路由樣板。", metadataSite(declaration.location));
     } else {
       feature = { ...metadata, url_template: route, location: declaration.location };
     }
-  } else if (requests.length && !gaps.length) {
-    addGap("missing_assistant_metadata", "頁面有操作呼叫，但缺少 assistant 宣告。", requests[0].location, "page-metadata");
+  } else if (requests.length && !gaps.some((gap) => gap.file === file && gap.method === "page-parse")) {
+    addGap("missing_assistant_metadata", "頁面有操作呼叫，但缺少 assistant 宣告。", { ...requests[0], method: "page-metadata" });
   }
 
   const resolved = [];
   for (const call of requests) {
-    const wrapper = wrappers.get(call.name);
-    const operation = resolveCall(call, wrapper, mappings);
-    const method = `call-scan:${wrapper.effect}`;
+    const { name, arguments: args, ...site } = call;
+    const operation = resolveCall(name, args, wrappers.get(name), mappings);
     if (Array.isArray(operation)) {
       const [kind, reason] = operation;
-      addGap(kind, reason, call.location, method);
+      addGap(kind, reason, site);
     } else if (feature) {
-      resolved.push({ operation, location: call.location, method });
+      resolved.push({ ...site, operation });
     }
   }
   return { feature, calls: resolved, gaps };
