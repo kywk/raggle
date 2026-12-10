@@ -11,6 +11,7 @@ from pathlib import Path
 import psycopg
 
 from dogstack.access import ReaderIdentity
+from dogstack.catalog import export_catalog
 from dogstack.deployment import resolve_deployment
 from dogstack.graph import graph
 from dogstack.read import get
@@ -89,6 +90,10 @@ def _promote_snapshot(connection, args):
     return {"status": "complete" if snapshot is not None else "no_version", "snapshot": snapshot}
 
 
+def _export_catalog(connection, args):
+    return export_catalog(connection, _reader(args))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dogstack", description="Query and publish Dogstack knowledge")
     parser.add_argument("--dsn", default=os.environ.get("DOGSTACK_DSN"), help="Defaults to DOGSTACK_DSN")
@@ -139,6 +144,9 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--service", required=True)
     command.add_argument("--commit", required=True)
     command.set_defaults(run=_promote_snapshot)
+
+    command = commands.add_parser("export-catalog", parents=[reader], help="Export the consumer's catalog bundle")
+    command.set_defaults(run=_export_catalog)
     return parser
 
 

@@ -35,4 +35,13 @@ Flyway 使用資料表擁有者遷移 schema。部署端依經 MR 審核的私�
 
 ### 目錄包
 
-- 目錄包匯出可用 `dogstack.read.select_catalog_source` 取得具備授權的正式來源實體。目錄包格式見[規格](../requirements/spec.md#目錄包-v1權威定義)。
+以 `dogstack.catalog.export_catalog(connection, reader)` 匯出目錄包 v1。匯出器依消費系統、用途與受眾上限，從每個服務的最新正式快照選取可見功能與讀取操作。來源快照以 Git commit 識別，清單只列出有內容進入目錄包的快照。目錄包格式見[規格](../requirements/spec.md#目錄包-v1權威定義)。
+
+有參數的操作須在快照中填妥參數來源。若功能或操作需要的 `user_select` 來源操作或回應欄位不在目錄包中，匯出時也會排除該功能或操作。卡片只會對應目錄包中的操作。
+
+CLI 提供同一份 JSON。將消費系統登入連線設為 `DOGSTACK_DSN`，再傳入已設定的身分與用途。
+
+```sh
+dogstack export-catalog --consumer demo-portal --purpose assist \
+  --user-id demo-user --project demo-project --workspace demo-workspace
+```
