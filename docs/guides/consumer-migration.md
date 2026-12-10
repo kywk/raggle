@@ -88,7 +88,7 @@ for service, dsn in fixtures.items():
 
 ## 從 Corgi 工具授權建立讀者身分
 
-產品轉接層先驗證 Corgi bearer 與該次工具授權，再從驗證後的 metadata 取 `user_id`、`project`、`workspace`、`task`、`expires_at`。將 `expires_at` 解析成含時區的 `datetime`。缺少、無效或過期的授權在轉接層拒絕。消費系統、用途和資料庫連線由伺服器端的工具設定固定，使用的用途須與 `dataset_reader.purpose` 相同。
+以 [Dogstack MCP](mcp.md) 接入 Corgi 時，由 MCP 伺服器驗證轉接器 bearer 並讀取每次工具呼叫的授權。直接使用 client library 的產品轉接層須先驗證轉接器身分與該次工具授權，從 metadata 的 `user_id`、`project_id`、`workspace_id`、`task_id`、`expires_at` 建立 `ReaderIdentity`。下例假設授權欄位已驗證，且期限已解析成含時區的 `datetime`。消費系統、用途與資料庫連線由伺服器端固定，使用的用途須與 `dataset_reader.purpose` 相同。
 
 ```python
 from datetime import UTC, datetime
@@ -108,9 +108,9 @@ def reader_from_grant(grant, *, consumer, purpose):
         consumer=consumer,
         purpose=purpose,
         user_id=grant["user_id"],
-        project=grant["project"],
-        workspace=grant["workspace"],
-        task_id=grant["task"],
+        project=grant["project_id"],
+        workspace=grant["workspace_id"],
+        task_id=grant["task_id"],
         expires_at=expires_at,
     )
 ```

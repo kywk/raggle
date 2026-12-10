@@ -30,6 +30,7 @@ uv run pytest tests/test_migrations.py
 | [docs/guides/snapshots.md](docs/guides/snapshots.md) | 快照格式、參照與驗證 |
 | [docs/guides/store.md](docs/guides/store.md) | 資料庫角色、快照發布與受控查詢 |
 | [docs/guides/search.md](docs/guides/search.md) | 文字檢索、版本選擇與消費系統改寫 |
+| [docs/guides/mcp.md](docs/guides/mcp.md) | MCP 工具、傳輸及 Corgi 授權 |
 
 ## 消費系統
 

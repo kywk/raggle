@@ -3,6 +3,7 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from secrets import token_urlsafe
 from uuid import uuid4
 
 import psycopg
@@ -72,3 +73,23 @@ def role_connection(db_dsn):
     with psycopg.connect(db_dsn, autocommit=True) as admin:
         for role in roles:
             admin.execute(sql.SQL("DROP ROLE {}").format(role))
+
+
+@pytest.fixture
+def role_dsn(db_dsn, role_connection):
+    """Provision a short-lived login for clients that open their own connections."""
+    @contextmanager
+    def login(group, register):
+        password = token_urlsafe()
+
+        def enable_login(admin, role):
+            register(admin, role)
+            admin.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
+                sql.Identifier(role), sql.Literal(password),
+            ))
+
+        with role_connection(group, enable_login) as connection:
+            role = connection.execute("SELECT session_user").fetchone()[0]
+            yield make_conninfo(db_dsn, user=role, password=password)
+
+    return login
