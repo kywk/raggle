@@ -32,3 +32,5 @@ validate_snapshot(read_json(Path("fixtures/demo-policyholder-web.snapshot.json")
 ```
 
 使用 `uv run pytest tests/test_snapshot.py` 驗證合成保戶網站前端、後端與內部服務快照，以及缺漏欄位與斷參照的錯誤位置。
+
+Spring 服務的執行方式、標註設定與人工覆寫範例見[Spring 參考擷取器](../../extractors/spring/README.md)。

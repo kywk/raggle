@@ -1,0 +1,308 @@
+{
+  "schema_version": 2,
+  "service": "demo-widgets",
+  "repo": "https://example.invalid/demo-widgets",
+  "commit": "4444444444444444444444444444444444444444",
+  "extractor": {
+    "name": "dogstack-spring",
+    "version": "1.0.0"
+  },
+  "config_digest": "sha256:6ca447740856c7d5b07d5f71215e5331baa1517413dddc4901d2084daa3a6850",
+  "entities": [
+    {
+      "kind": "operation",
+      "id": "demo-widgets:GET /demo/widgets/refresh",
+      "title": "整理組件狀態",
+      "summary": "整理組件狀態",
+      "keywords": [],
+      "audiences": [
+        "staff"
+      ],
+      "method": "GET",
+      "route": "/demo/widgets/refresh",
+      "effect": "write",
+      "params": [],
+      "response_fields": [],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1refresh/get",
+        "java:src/main/java/demo/spring/WidgetController.java:25"
+      ]
+    },
+    {
+      "kind": "operation",
+      "id": "demo-widgets:GET /demo/widgets/runtime",
+      "title": "runtimeStatus",
+      "summary": "",
+      "keywords": [],
+      "audiences": [],
+      "method": "GET",
+      "route": "/demo/widgets/runtime",
+      "effect": "write",
+      "params": [],
+      "response_fields": [],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1runtime/get"
+      ]
+    },
+    {
+      "kind": "operation",
+      "id": "demo-widgets:POST /demo/widgets/search",
+      "title": "查詢組件清單",
+      "summary": "查詢組件清單",
+      "keywords": [
+        "組件",
+        "清單"
+      ],
+      "audiences": [
+        "staff"
+      ],
+      "method": "POST",
+      "route": "/demo/widgets/search",
+      "effect": "read",
+      "params": [
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "type": "integer",
+          "required": false
+        }
+      ],
+      "response_fields": [
+        {
+          "path": "items[].active",
+          "type": "boolean",
+          "label": "啟用中",
+          "llm_visible": false
+        },
+        {
+          "path": "items[].widgetId",
+          "type": "string",
+          "label": "組件識別",
+          "llm_visible": false
+        },
+        {
+          "path": "total",
+          "type": "integer",
+          "label": "total",
+          "llm_visible": false
+        }
+      ],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1search/post",
+        "java:src/main/java/demo/spring/WidgetController.java:19"
+      ]
+    },
+    {
+      "kind": "schema_field",
+      "id": "demo-widgets:POST /demo/widgets/search#output:items[].active",
+      "operation_id": "demo-widgets:POST /demo/widgets/search",
+      "direction": "output",
+      "title": "啟用中",
+      "summary": "",
+      "keywords": [],
+      "path": "items[].active",
+      "type": "boolean",
+      "audiences": [
+        "staff"
+      ],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1search/post"
+      ]
+    },
+    {
+      "kind": "schema_field",
+      "id": "demo-widgets:POST /demo/widgets/search#output:items[].widgetId",
+      "operation_id": "demo-widgets:POST /demo/widgets/search",
+      "direction": "output",
+      "title": "組件識別",
+      "summary": "",
+      "keywords": [],
+      "path": "items[].widgetId",
+      "type": "string",
+      "audiences": [
+        "staff"
+      ],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1search/post"
+      ]
+    },
+    {
+      "kind": "schema_field",
+      "id": "demo-widgets:POST /demo/widgets/search#output:total",
+      "operation_id": "demo-widgets:POST /demo/widgets/search",
+      "direction": "output",
+      "title": "total",
+      "summary": "",
+      "keywords": [],
+      "path": "total",
+      "type": "integer",
+      "audiences": [
+        "staff"
+      ],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1search/post"
+      ]
+    },
+    {
+      "kind": "operation",
+      "id": "demo-widgets:GET /demo/widgets/{widgetId}",
+      "title": "讀取組件",
+      "summary": "取得所選組件的詳細資料。",
+      "keywords": [],
+      "audiences": [
+        "policyholder"
+      ],
+      "method": "GET",
+      "route": "/demo/widgets/{widgetId}",
+      "effect": "read",
+      "params": [
+        {
+          "name": "widgetId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "response_fields": [
+        {
+          "path": "active",
+          "type": "boolean",
+          "label": "啟用中",
+          "llm_visible": false
+        },
+        {
+          "path": "widgetId",
+          "type": "string",
+          "label": "組件識別",
+          "llm_visible": false
+        }
+      ],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1{widgetId}/get",
+        "java:src/main/java/demo/spring/WidgetController.java:13"
+      ]
+    },
+    {
+      "kind": "schema_field",
+      "id": "demo-widgets:GET /demo/widgets/{widgetId}#output:active",
+      "operation_id": "demo-widgets:GET /demo/widgets/{widgetId}",
+      "direction": "output",
+      "title": "啟用中",
+      "summary": "",
+      "keywords": [],
+      "path": "active",
+      "type": "boolean",
+      "audiences": [
+        "policyholder"
+      ],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1{widgetId}/get"
+      ]
+    },
+    {
+      "kind": "schema_field",
+      "id": "demo-widgets:GET /demo/widgets/{widgetId}#output:widgetId",
+      "operation_id": "demo-widgets:GET /demo/widgets/{widgetId}",
+      "direction": "output",
+      "title": "組件識別",
+      "summary": "",
+      "keywords": [],
+      "path": "widgetId",
+      "type": "string",
+      "audiences": [
+        "policyholder"
+      ],
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1{widgetId}/get"
+      ]
+    }
+  ],
+  "relations": [],
+  "evidence": [
+    {
+      "id": "java:src/main/java/demo/spring/RuntimeController.java:8",
+      "file": "src/main/java/demo/spring/RuntimeController.java",
+      "line": 8,
+      "method": "source-annotation"
+    },
+    {
+      "id": "openapi:#/paths/~1demo~1widgets~1refresh/get",
+      "file": "openapi.json",
+      "symbol": "#/paths/~1demo~1widgets~1refresh/get",
+      "method": "openapi"
+    },
+    {
+      "id": "java:src/main/java/demo/spring/WidgetController.java:25",
+      "file": "src/main/java/demo/spring/WidgetController.java",
+      "line": 25,
+      "method": "source-annotation"
+    },
+    {
+      "id": "openapi:#/paths/~1demo~1widgets~1runtime/get",
+      "file": "openapi.json",
+      "symbol": "#/paths/~1demo~1widgets~1runtime/get",
+      "method": "openapi"
+    },
+    {
+      "id": "openapi:#/paths/~1demo~1widgets~1search/post",
+      "file": "openapi.json",
+      "symbol": "#/paths/~1demo~1widgets~1search/post",
+      "method": "openapi"
+    },
+    {
+      "id": "java:src/main/java/demo/spring/WidgetController.java:19",
+      "file": "src/main/java/demo/spring/WidgetController.java",
+      "line": 19,
+      "method": "source-annotation"
+    },
+    {
+      "id": "openapi:#/paths/~1demo~1widgets~1{widgetId}/get",
+      "file": "openapi.json",
+      "symbol": "#/paths/~1demo~1widgets~1{widgetId}/get",
+      "method": "openapi"
+    },
+    {
+      "id": "java:src/main/java/demo/spring/WidgetController.java:13",
+      "file": "src/main/java/demo/spring/WidgetController.java",
+      "line": 13,
+      "method": "source-annotation"
+    }
+  ],
+  "coverage_gaps": [
+    {
+      "kind": "spring_mapping",
+      "reason": "Spring mapping path is dynamic or unsupported",
+      "evidence_ids": [
+        "java:src/main/java/demo/spring/RuntimeController.java:8"
+      ]
+    },
+    {
+      "kind": "spring_mapping",
+      "reason": "找不到對應的 Java 操作宣告",
+      "scope": {
+        "kind": "operation",
+        "id": "demo-widgets:GET /demo/widgets/runtime"
+      },
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1runtime/get"
+      ]
+    },
+    {
+      "kind": "spring_audience",
+      "reason": "無法從 Java 標註判定受眾",
+      "scope": {
+        "kind": "operation",
+        "id": "demo-widgets:GET /demo/widgets/runtime"
+      },
+      "evidence_ids": [
+        "openapi:#/paths/~1demo~1widgets~1runtime/get"
+      ]
+    }
+  ]
+}
