@@ -1,6 +1,7 @@
 import os
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -45,3 +46,29 @@ def db_dsn() -> Iterator[str]:
             yield dsn
         finally:
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(identifier))
+
+
+@pytest.fixture
+def role_connection(db_dsn):
+    """Provision separate test principals and connect as them without passwords."""
+    roles = []
+    prefix = os.environ.get("DOGSTACK_TEST_DB_PREFIX", "ds-core")
+
+    @contextmanager
+    def connect(group, register):
+        name = f"{prefix}-{uuid4().hex}"
+        role = sql.Identifier(name)
+        with psycopg.connect(db_dsn, autocommit=True) as admin:
+            admin.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(role))
+            roles.append(role)
+            admin.execute(sql.SQL("GRANT {} TO {}").format(sql.Identifier(group), role))
+            register(admin, name)
+        with psycopg.connect(db_dsn, autocommit=True) as connection:
+            connection.execute(sql.SQL("SET SESSION AUTHORIZATION {}").format(role))
+            yield connection
+
+    yield connect
+
+    with psycopg.connect(db_dsn, autocommit=True) as admin:
+        for role in roles:
+            admin.execute(sql.SQL("DROP ROLE {}").format(role))

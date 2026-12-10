@@ -1,0 +1,23 @@
+# 知識儲存與受控查詢
+
+## 配置資料庫角色
+
+Flyway 使用資料表擁有者遷移 schema。部署端依經 MR 審核的私有設定建立資料集與角色對照。
+
+1. 為每個資料集設定 `dataset.id` 及 `owner_id`，並透過 `service.dataset_id` 登記服務。
+2. 為每個消費系統建立獨立登入角色，授予 `dogstack_app`。在 `consumer.db_role` 登記登入角色名稱，填入 Corgi Project、Workspace 與受眾上限。以 `dataset_reader` 逐一登記允許的資料集、消費系統與用途。
+3. 為每個服務的 CI 建立獨立登入角色，授予 `dogstack_ci`，並在 `service.ci_role` 登記。讀取與 CI 登入角色均使用 `NOBYPASSRLS`，由部署方配置其連線資訊。
+
+## 發布與版本選擇
+
+- `dogstack.store.import_snapshot(connection, snapshot)` 驗證後原子匯入預覽快照，回傳 `SnapshotRef`。同服務、同 Git commit 重送相同內容會取得原參照，內容相異則拋出 `SnapshotConflict`。
+- `promote_snapshot(connection, service, commit)` 將預覽快照正式化。發布流程透過 `dogstack.deployment.record_deployment` 記錄生效區間，透過 `end_deployment` 關閉區間。回滾寫入新區間，舊區間仍可依歷史時間查詢。
+- 受控查詢預設取最新正式快照，明確傳入 commit 可查預覽。跨服務關聯的可見性依目標服務的最新正式快照判斷。目錄包來源只選正式快照中的功能與可見讀取操作。
+
+## 消費系統接入
+
+以消費系統自己的資料庫登入角色連線，從已驗證的呼叫身分建立 `ReaderIdentity`。每次呼叫使用閒置連線，client library 會建立讀取交易，即時檢查綁定、用途、資料集及受眾，並寫入含任務識別及命中快照的稽核紀錄。無法取得的資源一律回傳 `no_version`。
+
+- Bloodhound 可先以 `dogstack.read.read_entity` 讀取版本內的實體。用已知實體 ID 和 commit 重查即可在使用快取參照前重新授權。後續的關聯查詢可在 `dogstack.access.authorized_read` 內執行並登記命中快照。
+- Charlotte 可用 `dogstack.deployment.resolve_deployment` 傳入環境、服務、事發時間及選填的實例或產物。部署紀錄已登記但快照還未正式化時回傳 `snapshot_not_ready`，同時命中多個 commit 則回傳 `ambiguous_version` 與候選。
+- 目錄包匯出可用 `dogstack.read.select_catalog_source` 取得具備授權的正式來源實體。目錄包格式見[規格](../requirements/spec.md#目錄包-v1權威定義)。

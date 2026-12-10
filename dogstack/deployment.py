@@ -7,6 +7,7 @@ from typing import Literal
 from psycopg import Connection
 from psycopg.rows import tuple_row
 
+from dogstack.access import ReaderIdentity, authorized_read
 from dogstack.store import SnapshotRef
 
 DeploymentStatus = Literal["complete", "no_version", "ambiguous_version", "snapshot_not_ready"]
@@ -96,6 +97,28 @@ def end_deployment(connection: Connection, deployment_id: int, ended_at: datetim
 
 def resolve_deployment(
     connection: Connection,
+    reader: ReaderIdentity,
+    *,
+    environment: str,
+    service: str,
+    at: datetime,
+    instance: str | None = None,
+    artifact: str | None = None,
+) -> DeploymentResolution:
+    """Resolve a deployment with current dataset authorization."""
+    _require_aware(at)
+    with authorized_read(connection, reader, "resolve_deployment") as scope:
+        if scope is None or not scope.allows_service(service):
+            return DeploymentResolution("no_version", "no_version")
+        result = _resolve_deployment(
+            connection, environment=environment, service=service, at=at, instance=instance, artifact=artifact,
+        )
+        scope.match(*(candidate.snapshot for candidate in result.candidates if candidate.snapshot is not None))
+        return result
+
+
+def _resolve_deployment(
+    connection: Connection,
     *,
     environment: str,
     service: str,
@@ -104,7 +127,6 @@ def resolve_deployment(
     artifact: str | None = None,
 ) -> DeploymentResolution:
     """Resolve an instant in a deployment interval with an exclusive end."""
-    _require_aware(at)
     with connection.cursor(row_factory=tuple_row) as cursor:
         cursor.execute(
             """SELECT d.commit_sha, array_agg(DISTINCT d.artifact ORDER BY d.artifact),
