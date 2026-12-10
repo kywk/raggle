@@ -1,0 +1,16 @@
+{
+  "service": "demo-nuxt-web",
+  "repo": "https://example.invalid/demo-nuxt-web",
+  "pages_dir": "app/pages",
+  "read_wrappers": {
+    "queryDemo": "POST"
+  },
+  "write_wrappers": {
+    "changeDemo": "POST"
+  },
+  "api_prefixes": [
+    { "prefix": "/api", "service": "demo-fallback-api" },
+    { "prefix": "/api/claims", "service": "demo-claims-api", "target_prefix": "/demo/claims" },
+    { "prefix": "/api/local", "service": "demo-nuxt-web", "target_prefix": "/" }
+  ]
+}
