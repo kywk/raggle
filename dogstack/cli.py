@@ -14,6 +14,7 @@ from psycopg import connect
 from dogstack.access import ReaderIdentity
 from dogstack.catalog import export_catalog
 from dogstack.deployment import resolve_deployment
+from dogstack.embeddings import FakeProvider, configured_provider, embed_snapshot
 from dogstack.graph import graph
 from dogstack.read import get
 from dogstack.search import search
@@ -60,6 +61,13 @@ def _reader(args: argparse.Namespace) -> ReaderIdentity:
         consumer=args.consumer, purpose=args.purpose, user_id=args.user_id,
         project=args.project, workspace=args.workspace, task_id=args.task_id, expires_at=args.expires_at,
     )
+
+
+def _embed(connection, args):
+    provider = FakeProvider() if args.fake else configured_provider()
+    if provider is None:
+        raise ValueError("configure DOGSTACK_EMBED_BASE_URL, MODEL and DIMENSIONS or use --fake")
+    return embed_snapshot(connection, args.service, args.commit, provider, args.batch_size)
 
 
 def _search(connection, args):
@@ -148,6 +156,13 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--instance")
     command.add_argument("--artifact")
     command.set_defaults(run=_resolve_deployment)
+
+    command = commands.add_parser("embed", help="Embed one imported snapshot as its service CI role")
+    command.add_argument("--service", required=True)
+    command.add_argument("--commit", required=True)
+    command.add_argument("--batch-size", type=int, default=64)
+    command.add_argument("--fake", action="store_true", help="Use deterministic test vectors")
+    command.set_defaults(run=_embed)
 
     command = commands.add_parser("import", help="Import a preview snapshot as its service CI role")
     command.add_argument("snapshot", type=Path)

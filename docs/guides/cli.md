@@ -62,3 +62,12 @@ Charlotte 可用 `resolve-deployment` 解析事發版本。每筆候選帶有部
 uv run --locked dogstack resolve-deployment --environment demo-stage \
   --service demo-claims-api --at 2025-01-01T08:00:00+08:00
 ```
+
+## 匯入後補算向量
+
+測試叢集可用 `pgvector/pgvector:pg16`，V7 要求 vector 擴充套件至少 0.8。
+以該服務 CI 身分執行 `dogstack embed --service "$SERVICE" --commit "$COMMIT" --batch-size 64`。
+設定 `DOGSTACK_EMBED_BASE_URL`（含版本前綴，程式接上 `/embeddings`）、
+`DOGSTACK_EMBED_MODEL`、`DOGSTACK_EMBED_DIMENSIONS`（模型輸出維度 1–2000），
+需要授權時由環境提供 `DOGSTACK_EMBED_API_KEY`。模型名稱須唯一識別版本及維度。
+合成測試可加 `--fake`。輸出的 computed 與 reused 分別是新計算與沿用筆數。

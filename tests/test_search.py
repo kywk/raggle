@@ -89,7 +89,7 @@ def test_search_filters_kind_service_and_release_before_ranking(db_dsn, search_d
     preview["entities"][0]["keywords"] = ["藍鯨索引"]
     with psycopg.connect(db_dsn) as admin:
         preview_ref = import_snapshot(admin, preview)
-        assert admin.execute("SELECT count(embedding) FROM entity").fetchone() == (0,)
+        assert admin.execute("SELECT count(*) FROM entity_embedding").fetchone() == (0,)
 
     mixed = search(connection, READER, text="理賠")
     assert {hit.snapshot for hit in mixed.hits} == {refs[API], refs[WEB]}
@@ -125,3 +125,18 @@ def test_search_rechecks_access_and_audits_only_returned_snapshots(db_dsn, searc
     with psycopg.connect(db_dsn) as admin:
         audit = admin.execute("SELECT action, task_id, snapshot_ids FROM access_audit ORDER BY id").fetchall()
     assert audit == [("search", READER.task_id, ids) for ids in ([refs[WEB].snapshot_id], [], [], [], [], [])]
+
+
+def test_dr_a15_reuse_and_switch_models_without_changing_snapshots(db_dsn, search_data):
+    from dogstack.embeddings import FakeProvider, embed_snapshot
+
+    _, refs = search_data
+    original = read_json(FIXTURES / f"{API}.snapshot.json")
+    with psycopg.connect(db_dsn) as admin:
+        for provider in (FakeProvider(), FakeProvider("second", 16)):
+            result = embed_snapshot(admin, API, original["commit"], provider, batch_size=2)
+            assert result["computed"] == len(original["entities"])
+            assert import_snapshot(admin, original) == refs[API]
+            preview = original | {"commit": "e" * 40}
+            import_snapshot(admin, preview)
+            assert embed_snapshot(admin, API, preview["commit"], provider)["computed"] == 0
