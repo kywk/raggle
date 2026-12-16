@@ -30,6 +30,8 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 
 ## 第二階段：多樣態查詢與呼叫鏈（[ADR 0003](../adr/0003-multimodal-retrieval-on-postgresql.md)）
 
+> 進度（2026-12-16）：DR-16、DR-17、DR-18、DR-20、DR-22、DR-23 完成並合併（全套 52 passed）；DR-A13 真實模型（bge-m3）離線報告待補。
+
 | 任務 | 內容 | 前置 | 完成條件 |
 |---|---|---|---|
 | DR-16 向量儲存與補算 | migration：移除 `entity.embedding`、新增以模型區分的向量表與 HNSW 部分索引；`dogstack embed`（批次、內容雜湊沿用、OpenAI-compatible 供應方、決定性假供應方）；pgvector ≥ 0.8 檢查 | DR-15 | DR-A15 通過 |
