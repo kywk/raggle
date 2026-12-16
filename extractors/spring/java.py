@@ -28,6 +28,24 @@ class Handler:
     file: str
     line: int
     annotations: frozenset[str]
+    method_id: str
+
+
+@dataclass
+class Method:
+    owner: str
+    name: str
+    file: str
+    source: str
+    start: int
+    end: int
+    fields: dict[str, str]
+    parameters: list[list[str]]
+    body: list[re.Match]
+
+    @property
+    def identifier(self):
+        return f"{self.file}:{self.owner}#{self.name}@{self.start}"
 
 
 def _after_group(tokens: list[re.Match], start: int, closing: str) -> int:
@@ -45,6 +63,8 @@ def _declarations(tokens: list[re.Match]):
     """Yield annotations, declaration header tokens, and each declaration's body."""
     annotations = []
     header = []
+    parameters = []
+    offset = 0
     index = 0
     while index < len(tokens):
         token = tokens[index]
@@ -65,15 +85,18 @@ def _declarations(tokens: list[re.Match]):
             annotations.append(Annotation(name, arguments, token.start()))
         elif value == "(":
             # A method's parameter annotations belong to its parameters.
-            index = _after_group(tokens, index - 1, ")")
+            end = _after_group(tokens, index - 1, ")")
+            parameters = [t[0] for t in tokens[index:end - 1]]
+            offset = tokens[index - 2].start()
+            index = end
             header.append("()")
         elif value == "{":
             end = _after_group(tokens, index - 1, "}")
-            yield annotations, header, tokens[index:end - 1]
+            yield annotations, header, tokens[index:end - 1], parameters, offset, tokens[end - 1].end()
             annotations, header = [], []
             index = end
         elif value == ";":
-            yield annotations, header, []
+            yield annotations, header, [], parameters, offset, token.end()
             annotations, header = [], []
         else:
             header.append(value)
@@ -131,8 +154,9 @@ def _mapping_arguments(annotation: Annotation) -> tuple[list[str], frozenset[str
     return paths, frozenset(names)
 
 
-def scan_handlers(root: Path, source_root: Path) -> tuple[dict[tuple[str, str], list[Handler]], list[dict]]:
+def scan_handlers(root: Path, source_root: Path) -> tuple[dict[tuple[str, str], list[Handler]], list[dict], dict[str, Method]]:
     """Index only source declarations that can be joined by method and route."""
+    methods_by_id = {}
     handlers = defaultdict(list)
     gaps = []
     for path in sorted(source_root.rglob("*.java")):
@@ -141,15 +165,27 @@ def scan_handlers(root: Path, source_root: Path) -> tuple[dict[tuple[str, str], 
         file = path.relative_to(root).as_posix()
         source = path.read_text(encoding="utf-8")
         tokens = [match for match in TOKEN.finditer(source) if not match[0].startswith(("//", "/*"))]
-        for annotations, header, body in _declarations(tokens):
+        package = ""
+        for annotations, header, body, *_ in _declarations(tokens):
+            if header[:1] == ["package"]:
+                package = "".join(header[1:]) + "."
             if "class" not in header or not body:
                 continue
             class_names = frozenset(item.name for item in annotations)
-            if not {"Controller", "RestController"}.intersection(class_names):
-                continue
-            for method_annotations, signature, _ in _declarations(body):
+            controller = bool({"Controller", "RestController"}.intersection(class_names))
+            owner = package + header[header.index("class") + 1]
+            fields = {}
+            for method_annotations, signature, block, params, start, end in _declarations(body):
+                declaration = signature[:signature.index("=")] if "=" in signature else signature
+                if "()" not in declaration:
+                    if len(declaration) >= 2:
+                        fields[declaration[-1]] = declaration[-2]
+                    continue
+                name = declaration[declaration.index("()") - 1]
+                method = Method(owner, name, file, source, start, end, fields, list(_split_arguments(params)), block)
+                methods_by_id[method.identifier] = method
                 mapping = _mapping(method_annotations)
-                if mapping is None or "()" not in signature or "=" in signature:
+                if not controller or mapping is None:
                     continue
                 line = source.count("\n", 0, mapping.offset) + 1
                 try:
@@ -161,7 +197,7 @@ def scan_handlers(root: Path, source_root: Path) -> tuple[dict[tuple[str, str], 
                 except ValueError as error:
                     gaps.append({"file": file, "line": line, "reason": str(error)})
                     continue
-                handler = Handler(file, line, class_names | {item.name for item in method_annotations})
+                handler = Handler(file, line, class_names | {item.name for item in method_annotations}, method.identifier)
                 for prefix in prefixes:
                     for suffix in paths:
                         if prefix and suffix:
@@ -171,4 +207,4 @@ def scan_handlers(root: Path, source_root: Path) -> tuple[dict[tuple[str, str], 
                         for method in (methods | class_methods) or (HTTP_METHODS - {"OPTIONS"}):
                             if handler not in handlers[method, route]:
                                 handlers[method, route].append(handler)
-    return handlers, gaps
+    return handlers, gaps, methods_by_id

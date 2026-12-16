@@ -147,7 +147,11 @@ if operation.status == "complete":
     )
 ```
 
-合成範例的 `call` 與 `forward` 均附 `demo/ReviewController.java` 第 21 行證據，`forward` 將 `status` 投影為 `caseState`。要查使用搜尋操作的前端功能，可用 `demo-claims-api:POST /demo/claims/search` 作為起點查入向 `uses`，取得第 19 行證據。關聯證據在 `paths[].relations[].evidence`，路徑的 `stop_reason` 為 `leaf`、`cycle` 或 `depth_limit`。循環路徑保留回到已走訪節點的最後一筆關聯。深度預設為 1，可設為 0 至 16。
+合成範例的 `call` 與 `forward` 均附 `demo/ReviewController.java` 第 21 行證據，`forward` 將 `status` 投影為 `caseState`。要查使用搜尋操作的前端功能，可用 `demo-claims-api:POST /demo/claims/search` 作為起點查入向 `uses`，取得第 19 行證據。關聯證據在 `paths[].relations[].evidence`，一般路徑的 `stop_reason` 為 `leaf`、`cycle` 或 `depth_limit`。循環路徑保留回到已走訪節點的最後一筆關聯。深度預設為 1，可設為 0 至 16。
+
+查詢包含 `call` 時，Bloodhound 以 `direction="incoming"`、`relation_kinds=("call", "uses")` 和至少 3 跳追蹤三層服務到前端。已知路徑會保留，另以截至缺口操作的路徑標示 `dynamic_url`、`unmapped_service`、`non_http`、`ambiguous_method` 或 `call_depth`。起點本身有缺口時，這條路徑的關聯陣列可為空。用操作與快照對照 `coverage_gaps[].scope`，可取得同類缺口的各筆行號證據。
+
+Charlotte 讀取 `graph` 時，遇到上述停止理由應保留 `partial_coverage`，只列出已確認的功能，並提示尚有無法解析的呼叫。已知路徑的 `leaf` 只表示該分支走完。
 
 **BH-13 欄位型別。** 從 `nodes[].entity["attributes"]` 取欄位的 `operation_id`、`direction`、`path` 與 `type`，用 `nodes[].evidence` 和快照參照說明判定依據。Dogstack 的 `type` 是字串，擷取器與分析器須約定能保存列舉值的表示法，例如 `enum:["closed","pending"]`。擷取結果若只有 `string`，列舉值相容性應標為未知。新增至少兩個合成案例，例如型別未變且相容，以及新增下游無法接受的列舉值，分別核對判定與證據。
 

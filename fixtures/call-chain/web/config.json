@@ -1,0 +1,6 @@
+{
+  "service": "demo-web",
+  "repo": "https://example.invalid/demo-web",
+  "read_wrappers": {"loadDashboard": "GET"},
+  "api_prefixes": [{"prefix": "/dashboard", "service": "demo-c"}]
+}

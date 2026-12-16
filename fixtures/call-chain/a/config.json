@@ -1,0 +1,9 @@
+{
+  "audience_annotations": {"Staff": ["staff"]},
+  "client_wrappers": {
+    "PartsClient.fetch": {"service": "demo-upstream", "method": "GET", "route_arg": 1},
+    "LegacyClient.send": {"protocol": "rfc"},
+    "Events.publish": {"protocol": "queue"},
+    "UnknownClient.fetch": {"method": "GET", "route_arg": 0}
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/stock": {"get": {"summary": "庫存"}},
+    "/forecast": {"post": {"summary": "預估用量"}}
+  }
+}

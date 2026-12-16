@@ -7,6 +7,7 @@ from pathlib import Path
 
 from dogstack.snapshot import read_json, validate_snapshot
 
+from .calls import trace_calls
 from .supplies import supplies
 from .java import HTTP_METHODS, IDENTIFIER, Handler, scan_handlers
 from .openapi import OpenAPI, pointer_part, text
@@ -24,9 +25,9 @@ def _check_list(values, location: str, allowed=None) -> None:
 
 def _read_config(path: Path | None) -> dict:
     config = read_json(path) if path is not None else {}
-    keys = {"write_annotations", "audience_annotations", "overrides", "supplies"}
+    keys = {"write_annotations", "audience_annotations", "overrides", "supplies", "client_wrappers", "max_call_depth"}
     if not isinstance(config, dict) or config.keys() - keys:
-        raise ValueError("擷取設定只接受 write_annotations、audience_annotations、overrides、supplies")
+        raise ValueError("擷取設定只接受 write_annotations、audience_annotations、overrides、supplies、client_wrappers、max_call_depth")
     config = {"write_annotations": [], "audience_annotations": {}, "overrides": {}, **config}
     _check_list(config["write_annotations"], "write_annotations")
     if not isinstance(config["audience_annotations"], dict) or not isinstance(config["overrides"], dict):
@@ -81,7 +82,7 @@ def extract(args: argparse.Namespace) -> dict:
         sort_keys=True, ensure_ascii=False, separators=(",", ":"),
     ).encode("utf-8")
 
-    handlers, source_gaps = scan_handlers(root, java_root)
+    handlers, source_gaps, methods = scan_handlers(root, java_root)
     evidence = {}
     entities = []
     gaps = []
@@ -182,6 +183,9 @@ def extract(args: argparse.Namespace) -> dict:
     stale_overrides = config["overrides"].keys() - used_overrides
     if stale_overrides:
         raise ValueError(f"覆寫清單含未出現在 OpenAPI 的操作：{', '.join(sorted(stale_overrides))}")
+    relations = supplies(entities, config.get("supplies", []), evidence, args.config.name if args.config else None)
+    if "client_wrappers" in config or "max_call_depth" in config:
+        trace_calls(config, handlers, methods, entities, relations, evidence, gaps)
     return {
         "schema_version": 3,
         "service": args.service,
@@ -190,7 +194,7 @@ def extract(args: argparse.Namespace) -> dict:
         "extractor": {"name": "dogstack-spring", "version": "1.0.0"},
         "config_digest": "sha256:" + hashlib.sha256(config_bytes).hexdigest(),
         "entities": entities,
-        "relations": supplies(entities, config.get("supplies", []), evidence, args.config.name if args.config else None),
+        "relations": relations,
         "evidence": list(evidence.values()),
         "coverage_gaps": gaps,
     }

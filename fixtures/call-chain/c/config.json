@@ -1,0 +1,7 @@
+{
+  "audience_annotations": {"Staff": ["staff"]},
+  "client_wrappers": {
+    "StockClient.read": {"service": "demo-a", "method": "GET", "route_arg": 0},
+    "StockClient.submit": {"service": "demo-a", "method": "POST", "route_arg": 0}
+  }
+}
