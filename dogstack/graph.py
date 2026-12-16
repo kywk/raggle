@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, get_args
 
 from psycopg import Connection
 from psycopg.rows import dict_row, tuple_row
@@ -15,7 +15,8 @@ from dogstack.read import _read_evidence, _select_entities
 from dogstack.store import SnapshotRef
 
 Direction = Literal["incoming", "outgoing", "both"]
-StopReason = Literal["leaf", "cycle", "depth_limit"]
+CallStop = Literal["dynamic_url", "unmapped_service", "non_http", "call_depth", "ambiguous_method"]
+StopReason = Literal["leaf", "cycle", "depth_limit"] | CallStop
 GraphStatus = Literal["complete", "no_version", "no_dependency", "partial_coverage"]
 MAX_DEPTH = 16
 
@@ -143,7 +144,33 @@ def graph(
             roots.extend(NodeRef(root.snapshot, row["kind"], row["id"]) for row in root.entities)
         if not roots:
             return GraphResult("no_version")
-        return _walk(scope, tuple(roots), max_depth, lambda _: (direction, relation_kinds), selected)
+        result = _walk(scope, tuple(roots), max_depth, lambda _: (direction, relation_kinds), selected)
+        if relation_kinds is None or "call" in relation_kinds:
+            return _call_stops(result)
+        return result
+
+
+def _call_stops(result: GraphResult) -> GraphResult:
+    """Keep known paths and report unresolved calls at their authorized source nodes."""
+    stops = defaultdict(list)
+    for gap in result.coverage_gaps:
+        if gap.scope and gap.scope.kind == "operation" and gap.kind in get_args(CallStop):
+            stops[gap.scope].append(gap.kind)
+    if not stops:
+        return result
+
+    extra = {}
+    for path in result.paths:
+        node = path.start
+        for index in range(len(path.relations) + 1):
+            for reason in stops.get(node, ()):
+                prefix = path.relations[:index]
+                key = (path.start, tuple((e.snapshot, e.ordinal, e.source, e.target) for e in prefix), reason)
+                extra[key] = GraphPath(path.start, prefix, reason)
+            if index < len(path.relations):
+                edge = path.relations[index]
+                node = edge.target if edge.source == node else edge.source
+    return replace(result, paths=(*result.paths, *extra.values()))
 
 
 def _version_pairs(versions: VersionSelection) -> set[tuple[str, str]]:

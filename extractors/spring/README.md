@@ -28,3 +28,23 @@ uv run python -m extractors.spring \
 擷取支援路徑、查詢及 JSON 請求內容參數，並將成功回應的 JSON 欄位展開為 `items[].widgetId` 等路徑。根值以 `$` 表示，跨成功回應的同欄位型別以 ` | ` 表示。回應欄位同時建立欄位實體，且 `llm_visible` 為 `false`。參照支援同一份 OpenAPI 文件；非 JSON 內容、外部或循環參照會留下覆蓋缺口。[OpenAPI 3.1 規格](https://spec.openapis.org/oas/v3.1.html)
 
 使用 `uv run pytest tests/test_spring_extractor.py` 比對合成快照並驗證覆寫行為。
+
+## 追蹤出站呼叫
+
+在服務的 `config.json` 加入 `client_wrappers`，再執行 `dogstack analyze`。空物件也能擷取操作的實作與同服務方法。省略兩個設定時維持原有擷取範圍。
+
+```json
+{
+  "max_call_depth": 8,
+  "client_wrappers": {
+    "PartsClient.fetch": {"service": "demo-upstream", "method": "GET", "route_arg": 1},
+    "Events.publish": {"protocol": "queue"}
+  }
+}
+```
+
+- 鍵為 Java 類別簡名和方法名。HTTP 預設使用 `http`，也接受 `https`。`route_arg` 從 0 起算。範例取第二個引數，字面值 `"/parts/{id}"` 產生指向 `demo-upstream:GET /parts/{id}` 的 `call`。上游尚未匯入時只記端點。
+- 從唯一符合的 controller 方法建立 `implements`，依類別簡名、方法名及引數數量追蹤 `invokes`。支援直接呼叫、簡單型別的欄位、參數、區域變數及靜態呼叫。共用方法每個操作走訪一次，保留最短路徑的逐行證據，最後一筆指向出站呼叫。深度從 controller 的 0 起算，預設最多 8 跳。
+- 動態網址、未指定目標服務、非 HTTP、方法不唯一及超過深度都會留下操作層級的覆蓋缺口。此靜態掃描不解析反射、介面動態派送、鏈式接收者或未設定的外部 client。
+
+[三層服務合成案例](../../fixtures/call-chain/)可用 `uv run --frozen pytest -v -k dr_a17` 重播，需設定測試資料庫。
