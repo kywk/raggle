@@ -73,7 +73,7 @@ def _embed(connection, args):
 def _search(connection, args):
     return search(
         connection, _reader(args), text=args.text, kind=args.kind, service=args.service,
-        commit=args.commit, limit=args.limit,
+        commit=args.commit, limit=args.limit, mode=args.mode,
     )
 
 
@@ -125,6 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--service")
     command.add_argument("--commit")
     command.add_argument("--limit", type=int, default=20)
+    command.add_argument("--mode", choices=("hybrid", "semantic", "lexical"), default="hybrid")
     command.set_defaults(run=_search)
 
     command = commands.add_parser("get", parents=[reader], help="Look up an entity with its evidence")

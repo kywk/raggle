@@ -1,10 +1,12 @@
+import os
 from dataclasses import replace
 from pathlib import Path
 
 import psycopg
 import pytest
 
-from dogstack.access import ReaderIdentity
+from dogstack.access import ReaderIdentity, authorized_read
+from dogstack.embeddings import FakeProvider, configured_provider, embed_snapshot
 from dogstack.search import SearchResult, search
 from dogstack.snapshot import read_json
 from dogstack.store import import_snapshot, promote_snapshot
@@ -51,23 +53,26 @@ def search_data(db_dsn, role_connection):
         yield connection, refs
 
 
+A8 = {
+    "理賠": "claim-list",
+    "案件": "claim-list",
+    "補件": "claim-note",
+    "理賠詳情": "claim-detail",
+    " 進度 ": "claim-detail",
+    "理賠進度": "claim-list",
+    "查看已送件案件": "claim-list",
+    "理賠案件詳": "claim-detail",
+    "新增案件備": "claim-note",
+    "更新收件資": "contact-address",
+    "地址": "contact-address",
+    "改地址": "contact-address",
+    "搬家": "contact-address",
+}
+
+
 def test_chinese_top_one_for_two_character_terms_synonyms_and_trigrams(search_data):
     connection, refs = search_data
-    cases = {
-        "理賠": "claim-list",
-        "案件": "claim-list",
-        "補件": "claim-note",
-        "理賠詳情": "claim-detail",
-        " 進度 ": "claim-detail",
-        "理賠進度": "claim-list",
-        "查看已送件案件": "claim-list",
-        "理賠案件詳": "claim-detail",
-        "新增案件備": "claim-note",
-        "更新收件資": "contact-address",
-        "地址": "contact-address",
-        "改地址": "contact-address",
-        "搬家": "contact-address",
-    }
+    cases = A8
     top_one = {}
     for query in cases:
         result = search(connection, READER, text=query, kind="feature", service=WEB, limit=1)
@@ -128,9 +133,7 @@ def test_search_rechecks_access_and_audits_only_returned_snapshots(db_dsn, searc
 
 
 def test_dr_a15_reuse_and_switch_models_without_changing_snapshots(db_dsn, search_data):
-    from dogstack.embeddings import FakeProvider, embed_snapshot
-
-    _, refs = search_data
+    connection, refs = search_data
     original = read_json(FIXTURES / f"{API}.snapshot.json")
     with psycopg.connect(db_dsn) as admin:
         for provider in (FakeProvider(), FakeProvider("second", 16)):
@@ -140,3 +143,82 @@ def test_dr_a15_reuse_and_switch_models_without_changing_snapshots(db_dsn, searc
             preview = original | {"commit": "e" * 40}
             import_snapshot(admin, preview)
             assert embed_snapshot(admin, API, preview["commit"], provider)["computed"] == 0
+    for provider in (FakeProvider(), FakeProvider("second", 16)):
+        result = search(connection, READER, text="任意文字", service=API, mode="semantic", provider=provider)
+        assert result.hits[0].snapshot == refs[API]
+        assert result.hits[0].sources == ("semantic",)
+
+
+PARAPHRASES = {
+    "我申請的錢現在到哪一步了": "claim-list",
+    "所有送出的申請在哪裡看": "claim-list",
+    "這筆的具體內容是什麼": "claim-detail",
+    "想看單筆申請的完整資料": "claim-detail",
+    "我還有話想附上": "claim-note",
+    "怎麼加上一段說明": "claim-note",
+    "信以後請寄到新居": "contact-address",
+    "我換了住處要告訴你們": "contact-address",
+}
+
+
+class IntentProvider(FakeProvider):
+    """A fixed semantic oracle for contract tests, independent of SQL ranking."""
+
+    def embed(self, texts):
+        titles = {"理賠進度": "claim-list", "理賠案件詳情": "claim-detail",
+                  "新增案件備註": "claim-note", "變更通訊地址": "contact-address"}
+        intents = [titles.get(t.splitlines()[0], PARAPHRASES.get(t, A8.get(t, t))) for t in texts]
+        return super().embed(intents)
+
+
+def test_dr_a13_paraphrases_and_a8(db_dsn, search_data):
+    connection, refs = search_data
+    provider = configured_provider() if os.getenv("DOGSTACK_EVAL_REAL") == "1" else IntentProvider()
+    assert provider is not None
+    with psycopg.connect(db_dsn) as admin:
+        embed_snapshot(admin, WEB, refs[WEB].commit, provider)
+
+    def scores(cases, mode):
+        top1 = top5 = 0
+        for text, slug in cases.items():
+            result = search(connection, READER, text=text, service=WEB, kind="feature",
+                            mode=mode, limit=5, provider=provider)
+            assert not result.degraded
+            ids = [hit.id.split("/")[-1] for hit in result.hits]
+            top1 += slug in ids[:1]
+            top5 += slug in ids
+        print(f"{provider.model} {mode} Top-1 {top1}/{len(cases)} Top-5 {top5}/{len(cases)}")
+        return top1 / len(cases), top5 / len(cases)
+
+    one, five = scores(PARAPHRASES, "hybrid")
+    assert one >= .85 and five >= .95
+    assert scores(A8, "hybrid")[0] >= scores(A8, "lexical")[0]
+    for text in ("理賠進度", f"{WEB}:feature/claim-list"):
+        hit = search(connection, READER, text=text, service=WEB, provider=provider).hits[0]
+        assert hit.id.endswith("/claim-list")
+        assert hit.sources == ("lexical", "semantic")
+
+
+def test_dr_a14_fallback_and_vector_visibility(db_dsn, search_data):
+    connection, refs = search_data
+
+    class Offline(FakeProvider):
+        def embed(self, texts):
+            raise TimeoutError()
+
+    args = dict(text="搬家", service=WEB)
+    lexical = search(connection, READER, **args, mode="lexical")
+    for provider in (FakeProvider(), Offline()):
+        for mode in ("hybrid", "semantic"):
+            result = search(connection, READER, **args, mode=mode, provider=provider)
+            assert result == replace(lexical, degraded="lexical_only")
+        with psycopg.connect(db_dsn) as admin:
+            for service, ref in refs.items():
+                embed_snapshot(admin, service, ref.commit, FakeProvider())
+    result = search(connection, READER, text="審核", mode="semantic", provider=FakeProvider())
+    assert {hit.snapshot.service for hit in result.hits} == {WEB, API}
+    assert not result.degraded
+
+    with authorized_read(connection, READER, "search"):
+        assert connection.execute("SELECT count(*) FROM entity_embedding WHERE snapshot_id = %s",
+                                  (refs[REVIEW].snapshot_id,)).fetchone() == (0,)
