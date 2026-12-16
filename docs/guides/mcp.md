@@ -24,7 +24,8 @@ Bearer 驗證失敗回 HTTP 401，稽核不採記未驗證的身分。授權缺�
 
 | 工具 | 主要參數 |
 |---|---|
-| `search` | `text`，選填 `kind`、`service`、`commit`、`limit` |
+| `search` | `text`，選填 `mode`、`kind`、`service`、`commit`、`limit` |
+| `find` | `kind`、`filters`，選填 `text`、`service`、`commit`、`limit` |
 | `get` | `service`、`kind`、`entity_id` 或 `symbol`，選填 `commit` |
 | `graph` | `service`、`kind`、`entity_id`，選填 `commit` 或 `versions`、`relation_kinds`、`direction`、`max_depth`、`field_path` |
 | `resolve_deployment` | `environment`、`service`、含時區的 `at`，選填 `instance`、`artifact` |
@@ -33,3 +34,19 @@ Bearer 驗證失敗回 HTTP 401，稽核不採記未驗證的身分。授權缺�
 Bloodhound 先用 `search` 取得操作 ID 與 commit，再用 `get` 取證據並以 `graph` 追蹤使用端、呼叫端與欄位路徑。Charlotte 先用 `resolve_deployment` 取得事發版本。每筆候選提供部署區間、實例、產物、選填的發布標籤及快照中繼資料。再以 `get` 對該 commit 查出 `error_code` 或精確堆疊符號。[消費系統的 client library 改寫方式](consumer-migration.md)
 
 `graph.versions` 接受以服務為鍵、commit 或 commit 陣列為值的物件，也接受 `resolve_deployment` 的 `candidates[].snapshot` 組成的陣列。請在選擇集中包含起點服務及所有要走訪的服務。結果在每條關聯的 `source.snapshot` 與 `target.snapshot` 標記端點版本。
+
+## 重播查詢
+
+以下是 `tools/call` 的 `params` 範例。HTTP 仍須由轉接器附上該次授權的 `_meta`。一般探索省略 `mode` 使用 `hybrid`，也可選 `semantic`。兩者共用伺服器端的 [embed 設定](cli.md#匯入後補算向量)。保留 `structuredContent.hits[].sources` 與降級標示 `structuredContent.degraded`。重播固定版本時改用下例。
+
+```json
+{"name":"search","arguments":{"text":"理賠","kind":"operation","service":"demo-claims-api","commit":"2222222222222222222222222222222222222222","mode":"lexical"}}
+```
+
+`find` 直接傳入物件。非法鍵會回工具錯誤，請依[白名單](consumer-migration.md#結構化條件)修正條件。
+
+```json
+{"name":"find","arguments":{"kind":"operation","service":"demo-claims-api","filters":{"effect":"read","response_path":"items[].claimId"}}}
+```
+
+對照[合成重播](search.md#合成重播)，DR-A17 從上游操作以 `direction="incoming"`、`relation_kinds=["call","uses"]`、`max_depth=8` 走訪，核對每跳證據、`coverage_gaps` 與 `paths[].stop_reason`。DR-A18 從 `schema_field` 以 `direction="outgoing"`、`relation_kinds=["supplies"]` 查供給，再以相同授權呼叫 `export_catalog` 比對確認前後的操作。
