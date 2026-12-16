@@ -202,3 +202,7 @@ if resolution.status == "complete":
 - `no_dependency` 表示起點可讀，查詢涵蓋的範圍沒有已知缺口，也沒有匹配的關聯。`partial_coverage` 表示有涵蓋缺口或路徑因深度上限中止，仍可交付已查到的證據並註明限制。
 - 先用兩套合成 Project／Workspace 和各自的資料庫登入角色各做一次成功查詢，再交換另一套身分，確認跨租戶綁定會被拒絕。另以 Charlotte 查詢未授權的 `demo-impact` 實體，與不存在的服務或實體逐欄比對回應。共用資料集以明列的用途授權，亦須測試相同身分改用未授權的用途。
 - 以資料集管理者撤銷某筆 `dataset_reader`，使用相同讀者、連線及已保存的 commit 或證據參照重查，確認下一次查詢即回 `no_version`。產品可以保存查詢條件與參照，交付或重用證據前要經相同查詢重新授權。另以過期的 Corgi 授權重播，預期轉接層拒絕工具呼叫。
+
+## v3 欄位來源
+
+Bloodhound 與 Charlotte 改用 `get` 回傳實體的 `field_sources` 判讀各欄位來源，使用回傳的生效權限值。圖查詢可指定 `relation_kinds=("supplies",)`，由關聯的 `origin` 與 evidence 的 method 辨識宣告與推斷。推斷邊不代表參數已核准，目錄包以該消費系統對該版關聯的確認為準。

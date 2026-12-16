@@ -274,3 +274,27 @@ def test_dr_a18_supplies(knowledge, db_dsn):
                              SELECT %s, snapshot_id, ordinal FROM relation
                              WHERE kind = 'supplies' AND target_id = %s""", (READER.consumer, other["id"]))
         assert other["id"] in {o["id"] for o in export_catalog(connection, READER)["operations"]}
+
+
+def test_ai_supply_cannot_bind_even_with_confirmation(knowledge, db_dsn):
+    from dogstack.catalog import export_catalog
+
+    (api, _, _), publish = knowledge
+    search, detail, _, status = api["entities"]
+    field = dict(status, id="search-id", operation_id=search["id"], path="items[].claimId")
+    api["entities"].append(field)
+    api["evidence"].append({"id": "proposal", "file": "demo.java", "line": 1, "method": "ai-extracted"})
+    api["relations"].append({
+        "kind": "supplies", "source": {"kind": "schema_field", "id": field["id"]},
+        "target": {"kind": "operation", "id": detail["id"]}, "origin": "ai_proposed",
+        "field_path": "claimId", "evidence_ids": ["proposal"],
+    })
+    with publish(audiences=["policyholder"]) as connection:
+        with psycopg.connect(db_dsn) as admin:
+            admin.execute("""INSERT INTO supply_confirmation
+                             SELECT %s, snapshot_id, ordinal FROM relation WHERE kind = 'supplies'""",
+                          (READER.consumer,))
+        assert detail["id"] not in {o["id"] for o in export_catalog(connection, READER)["operations"]}
+        result = graph(connection, READER, service=api["service"], kind="schema_field",
+                       entity_id=field["id"], relation_kinds=("supplies",))
+        assert all(not path.relations for path in result.paths)

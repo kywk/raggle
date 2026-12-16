@@ -95,6 +95,20 @@ def _check_references(snapshot: dict) -> None:
             raise ContractError(path, f"unknown local {kind} ID {identifier!r}")
         return item
 
+    if snapshot["extractor"]["name"] == "ai-extracted":
+        for collection in ("entities", "relations"):
+            for index, item in enumerate(snapshot[collection]):
+                path = f"/{collection}/{index}"
+                if not all(entries.get(("evidence", key), {}).get("method") == "ai-extracted"
+                           and "line" in entries["evidence", key] for key in item["evidence_ids"]):
+                    raise ContractError(path, "AI extraction requires file and line evidence")
+                if collection == "entities":
+                    for field in ("title", "summary", "keywords", "audiences", "effect", "required_roles"):
+                        if field in item and item.get("field_sources", {}).get(field) != "ai_proposed":
+                            raise ContractError(path, "AI extraction requires ai_proposed fields")
+                elif item["kind"] == "supplies" and item.get("origin") != "ai_proposed":
+                    raise ContractError(path, "AI extraction requires ai_proposed supplies")
+
     for collection in ("entities", "relations", "coverage_gaps"):
         for index, item in enumerate(snapshot[collection]):
             for position, identifier in enumerate(item["evidence_ids"]):
@@ -158,8 +172,10 @@ def _check_references(snapshot: dict) -> None:
                 if not any(p["name"] == relation["field_path"] for p in params):
                     raise ContractError(f"/relations/{index}/field_path", "unknown parameter")
             methods = {entries["evidence", key]["method"] for key in relation["evidence_ids"]}
-            if methods not in ({"declared"}, {"inferred"}):
-                raise ContractError(f"/relations/{index}/evidence_ids", "expected declared or inferred")
+            allowed = {"declared": {"declared"}, "extracted": {"inferred"},
+                       "reviewed": {"reviewed", "inferred"}, "ai_proposed": {"ai-extracted", "inferred"}}
+            if len(methods) != 1 or not methods <= allowed.get(relation.get("origin"), {"declared", "inferred"}):
+                raise ContractError(f"/relations/{index}/evidence_ids", "invalid supplies evidence method")
 
     for index, gap in enumerate(snapshot["coverage_gaps"]):
         if "scope" in gap:

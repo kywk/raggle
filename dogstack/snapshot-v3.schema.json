@@ -222,7 +222,7 @@
       "type": "object",
       "required": ["kind", "source", "target", "evidence_ids"],
       "if": {"properties": {"kind": {"const": "supplies"}}},
-      "then": {"required": ["field_path"], "properties": {"origin": {"$ref": "#/$defs/origin"}}},
+      "then": {"required": ["field_path", "origin"], "properties": {"origin": {"$ref": "#/$defs/origin"}}},
       "else": {"properties": {"origin": false}},
       "additionalProperties": false,
       "properties": {

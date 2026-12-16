@@ -50,3 +50,20 @@ def test_symbol_edges():
         validate_snapshot(snapshot)
     symbol["symbol_kind"] = "module"
     validate_snapshot(snapshot)
+
+
+def test_full_ai_requires_line_and_proposed_sources():
+    snapshot = read_json(FIXTURES / "demo-claims-api.snapshot.json")
+    snapshot["extractor"]["name"] = "ai-extracted"
+    for evidence in snapshot["evidence"]:
+        evidence["method"] = "ai-extracted"
+    with pytest.raises(ContractError, match="ai_proposed"):
+        validate_snapshot(snapshot)
+    for entity in snapshot["entities"]:
+        fields = {"title", "summary", "keywords", "effect", "required_roles", "audiences"}
+        entity["field_sources"] = dict.fromkeys(fields & entity.keys(), "ai_proposed")
+    validate_snapshot(snapshot)
+    snapshot["evidence"][0].pop("line")
+    snapshot["evidence"][0]["symbol"] = "test"
+    with pytest.raises(ContractError, match="line evidence"):
+        validate_snapshot(snapshot)

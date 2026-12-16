@@ -117,6 +117,8 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--service")
     command.add_argument("--repo")
     command.add_argument("--openapi", default="openapi.json")
+    command.add_argument("--enrich", nargs="?", const="-", metavar="FILE",
+                         help="Validate local AI proposals from FILE or stdin and update metadata.yaml")
     command.add_argument("--java-root", default="src/main/java")
     reader = _reader_options()
 
@@ -180,8 +182,15 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "analyze":
-            result = analyze(root=args.root, commit=args.commit, config=args.config, service=args.service,
-                             repo=args.repo, openapi=args.openapi, java_root=args.java_root)
+            proposals = None
+            if args.enrich is not None:
+                proposals = json.load(sys.stdin) if args.enrich == "-" else read_json(Path(args.enrich))
+                if not isinstance(proposals, dict):
+                    raise ValueError("expected a metadata object")
+            result = analyze(
+                proposals=proposals, root=args.root, commit=args.commit, config=args.config,
+                service=args.service, repo=args.repo, openapi=args.openapi, java_root=args.java_root,
+            )
             print(json.dumps({"coverage_gaps": result["coverage_gaps"], "symbol_coverage": False},
                              ensure_ascii=False), file=sys.stderr)
         else:

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "field", "value", "status", "file", "line"],
+      "properties": {
+        "kind": {"enum": ["feature", "operation", "symbol", "schema_field", "error_code"]},
+        "id": {"$ref": "#/$defs/text"},
+        "field": {"enum": ["title", "summary", "keywords", "audiences", "required_roles", "effect", "supplies"]},
+        "status": {"enum": ["ai_proposed", "reviewed"]},
+        "value": {},
+        "file": {"$ref": "#/$defs/text"},
+        "line": {"type": "integer", "minimum": 1},
+        "param": {"$ref": "#/$defs/text"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"field": {"enum": ["effect", "supplies"]}}},
+          "then": {"properties": {"kind": {"const": "operation"}}}
+        },
+        {
+          "if": {"properties": {"field": {"const": "supplies"}}},
+          "then": {"required": ["param"]},
+          "else": {"properties": {"param": false}}
+        },
+        {
+          "if": {"properties": {"field": {"enum": ["title", "summary", "supplies"]}}},
+          "then": {"properties": {"value": {"$ref": "#/$defs/text"}}}
+        },
+        {
+          "if": {"properties": {"field": {"enum": ["required_roles", "keywords"]}}},
+          "then": {"properties": {"value": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}}}}
+        },
+        {
+          "if": {"properties": {"field": {"const": "audiences"}}},
+          "then": {"properties": {"value": {"type": "array", "uniqueItems": true,
+                    "items": {"enum": ["policyholder", "sales_agent", "staff"]}}}}
+        },
+        {
+          "if": {"properties": {"field": {"const": "effect"}}},
+          "then": {"properties": {"value": {"enum": ["read", "write"]}}}
+        }
+      ]
+    }
+  }
+}

@@ -28,6 +28,18 @@ _ENTITY_COLUMNS = {
 }
 
 
+def _effective_entity(item: dict) -> dict:
+    sources = {key: "extracted" for key in (
+        "title", "summary", "keywords", "audiences", "required_roles", "effect"
+    ) if key in item}
+    sources.update(item.get("field_sources", {}))
+    effective = dict(item, field_sources=sources)
+    for key, fallback in (("audiences", []), ("required_roles", []), ("effect", "write")):
+        if sources.get(key) == "ai_proposed":
+            effective[key] = fallback
+    return effective
+
+
 def _insert_contents(cursor: Cursor, snapshot_id: int, snapshot: dict) -> None:
     service = snapshot["service"]
     cursor.executemany(
@@ -41,7 +53,7 @@ def _insert_contents(cursor: Cursor, snapshot_id: int, snapshot: dict) -> None:
                 item["keywords"], item.get("audiences", []), item.get("required_roles", []),
                 item["evidence_ids"], Jsonb({key: item[key] for key in item.keys() - _ENTITY_COLUMNS}),
             )
-            for item in snapshot["entities"]
+            for item in map(_effective_entity, snapshot["entities"])
         ],
     )
     cursor.executemany(
@@ -54,13 +66,14 @@ def _insert_contents(cursor: Cursor, snapshot_id: int, snapshot: dict) -> None:
     cursor.executemany(
         """INSERT INTO relation (
                snapshot_id, ordinal, kind, source_service, source_kind, source_id,
-               target_service, target_kind, target_id, field_path, evidence_ids
-           ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+               target_service, target_kind, target_id, field_path, evidence_ids, origin
+           ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
         [
             (
                 snapshot_id, index, item["kind"], item["source"].get("service", service),
                 item["source"]["kind"], item["source"]["id"], item["target"].get("service", service),
                 item["target"]["kind"], item["target"]["id"], item.get("field_path"), item["evidence_ids"],
+                item.get("origin"),
             )
             for index, item in enumerate(snapshot["relations"])
         ],

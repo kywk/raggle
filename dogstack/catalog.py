@@ -27,6 +27,8 @@ def _read_releases(scope: ReadScope) -> list[tuple]:
                        FROM (SELECT kind, id, title, summary, keywords, required_roles, attributes
                              FROM entity
                              WHERE snapshot_id = r.id AND audiences && %(audiences)s::text[]
+                               AND (attributes #>> '{field_sources,audiences}') IS DISTINCT FROM 'ai_proposed'
+                               AND (attributes #>> '{field_sources,effect}') IS DISTINCT FROM 'ai_proposed'
                                AND (kind = 'feature' OR (kind = 'operation' AND attributes->>'effect' = 'read'))
                        ) AS e),
                       (SELECT jsonb_agg(to_jsonb(c) - 'snapshot_id') FROM card AS c WHERE c.snapshot_id = r.id),
@@ -39,14 +41,17 @@ def _read_releases(scope: ReadScope) -> list[tuple]:
                        LEFT JOIN supply_confirmation sc ON sc.snapshot_id = edge.snapshot_id
                             AND sc.ordinal = edge.ordinal AND sc.consumer_id = current_setting('dogstack.consumer')
                        WHERE edge.snapshot_id = r.id AND edge.kind = 'supplies'
-                         AND (ev.location->>'method' = 'declared' OR sc.ordinal IS NOT NULL))
+                         AND edge.origin IS DISTINCT FROM 'ai_proposed'
+                         AND ((edge.origin = 'reviewed' AND ev.location->>'method' = 'reviewed')
+                              OR ev.location->>'method' = 'declared'
+                              OR sc.ordinal IS NOT NULL))
                FROM releases AS r""",
             {"datasets": list(scope.dataset_ids), "audiences": list(scope.audiences)},
         )
         return cursor.fetchall()
 
 
-def _bind_parameters(operations, features, supplies):
+def _bind_parameters(operations, supplies):
     for operation in operations:
         for param in operation["params"]:
             choices = supplies.get((operation["id"], param["name"]), set())
@@ -55,6 +60,8 @@ def _bind_parameters(operations, features, supplies):
             elif (param["source"] or "").startswith("user_select:") and param["source"] not in choices:
                 param["source"] = None
 
+
+def _bound_features(features, operations):
     # Feature parameters have no supplies endpoint. Require the same approved
     # parameter and source on a visible operation.
     approved = {(p["name"], p["source"]) for op in operations for p in op["params"]}
@@ -86,7 +93,8 @@ def _project_feature(entity: dict) -> dict:
         "url_template": attributes["url_template"],
         "params": attributes.get("params", []),
         "kind": attributes["feature_kind"],
-        "required_roles": entity["required_roles"],
+        "required_roles": [] if attributes.get("field_sources", {}).get("required_roles") == "ai_proposed"
+                          else entity["required_roles"],
     }
 
 
@@ -149,9 +157,10 @@ def export_catalog(connection: Connection, reader: ReaderIdentity) -> dict:
                     operations.append(_project_operation(entity, service))
             cards.extend((service, card) for card in snapshot_cards or ())
 
-        features = _bind_parameters(operations, features, supplies)
+        _bind_parameters(operations, supplies)
         operations, available_fields = _available_operations(operations)
-        features = [feature for feature in features if _has_parameter_sources(feature["params"], available_fields)]
+        features = [feature for feature in _bound_features(features, operations)
+                    if _has_parameter_sources(feature["params"], available_fields)]
         feature_ids = {feature["id"] for feature in features}
         for operation in operations:
             if operation["detail_feature_id"] not in feature_ids:
