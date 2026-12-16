@@ -39,3 +39,15 @@ uv run --locked pytest tests extractors
 ## 參數供給與分析
 
 在相同測試資料庫環境使用 `uv run --locked pytest -v -k 'dr_a18 or dr_a19 or dr_a20'`。DR-A18 核對宣告與推斷、消費系統確認及目錄包。DR-A19 比較兩種框架重跑輸出與宣告優先序。DR-A20 以合成提案重播審核前後的直接 SQL、get 與目錄包。
+
+## DR-A21 GitLab 合成服務
+
+完成上方測試環境準備後執行：
+
+```sh
+uv run --frozen pytest -vs tests/test_gitlab_ci.py
+```
+
+測試在 `fixtures/spring` 執行[範本](../ci/gitlab/dogstack.gitlab-ci.yml)的 shell 區塊，使用拋棄式服務 CI 角色，直接核對正式化與向量表。MR 應印出 `released=False vectors=0`，合併產生新 SHA 與快轉沿用原 SHA 兩種 push 都應為 `released=True`，向量筆數等於快照實體數。這是本機 job 重播，未執行 GitLab 排程器。
+
+服務端以固定版本 include 範本，在有 `test` 階段、已準備好 Dogstack 原始碼、CLI、Python 與擷取器依賴的 runner 執行。只將該服務的 `DOGSTACK_DSN` 提供給受信任的 pipeline，設定 `DOGSTACK_SERVICE`，Nuxt 設定的服務 ID 須一致。限定同專案 MR，預設分支禁止直接推送。合併後以實際 SHA 再匯入、正式化並執行 `embed --fake`。假向量只供確定性驗收，正式檢索模型需由 CI 外的[補算流程](../docs/guides/cli.md#匯入後補算向量)另行建立。
