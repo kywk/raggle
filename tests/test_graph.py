@@ -246,3 +246,31 @@ def test_dr_a10_field_paths_stop_on_cycles_and_report_coverage(knowledge):
         assert empty.paths[0].stop_reason == "leaf"
         with pytest.raises(ValueError, match="max_depth"):
             graph(connection, READER, **request, max_depth=100)
+
+
+def test_dr_a18_supplies(knowledge, db_dsn):
+    from dogstack.catalog import export_catalog
+    from extractors.spring.supplies import supplies
+
+    (api, _, _), publish = knowledge
+    search, detail, _, status = api["entities"]
+    other = dict(detail, id="demo-claims-api:GET /demo/other", route="/demo/other")
+    field = dict(status, id="search-id", operation_id=search["id"], path="items[].claimId")
+    api["entities"].extend([field, other])
+    evidence = {e["id"]: e for e in api["evidence"]}
+    evidence["claim-detail"]["symbol"] = "demo"
+    api["relations"] = supplies([field, detail, other], [
+        {"field": field["id"], "operation": detail["id"], "param": "claimId"},
+    ], evidence, "config.json")
+    api["evidence"] = list(evidence.values())
+    with publish(audiences=["policyholder"]) as connection:
+        result = graph(connection, READER, service=api["service"], kind="schema_field",
+                       entity_id=field["id"], relation_kinds=("supplies",), direction="outgoing")
+        assert {p.relations[0].evidence[0]["method"] for p in result.paths} == {"declared", "inferred"}
+        ids = {o["id"] for o in export_catalog(connection, READER)["operations"]}
+        assert detail["id"] in ids and other["id"] not in ids
+        with psycopg.connect(db_dsn) as admin:
+            admin.execute("""INSERT INTO supply_confirmation
+                             SELECT %s, snapshot_id, ordinal FROM relation
+                             WHERE kind = 'supplies' AND target_id = %s""", (READER.consumer, other["id"]))
+        assert other["id"] in {o["id"] for o in export_catalog(connection, READER)["operations"]}

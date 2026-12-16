@@ -14,6 +14,7 @@ _FIELD_RELATION = ({"schema_field"}, {"schema_field"})
 _RELATION_ENDPOINTS = {
     "uses": ({"feature"}, {"operation"}),
     "navigates_to": ({"feature"}, {"feature"}),
+    "supplies": ({"schema_field"}, {"operation"}),
     "call": ({"operation"}, {"operation"}),
     "read": _FIELD_RELATION,
     "forward": _FIELD_RELATION,
@@ -135,6 +136,19 @@ def _check_references(snapshot: dict) -> None:
                 reference["kind"], reference["id"], reference.get("service", service),
                 f"/relations/{index}/{endpoint}/id",
             )
+
+        if kind == "supplies":
+            source, target = relation["source"], relation["target"]
+            field = entries.get(("schema_field", source["id"]))
+            if source.get("service", service) != service or field["direction"] != "output":
+                raise ContractError(f"/relations/{index}/source", "expected a local output field")
+            if target.get("service", service) == service:
+                params = entries["operation", target["id"]].get("params", [])
+                if not any(p["name"] == relation["field_path"] for p in params):
+                    raise ContractError(f"/relations/{index}/field_path", "unknown parameter")
+            methods = {entries["evidence", key]["method"] for key in relation["evidence_ids"]}
+            if methods not in ({"declared"}, {"inferred"}):
+                raise ContractError(f"/relations/{index}/evidence_ids", "expected declared or inferred")
 
     for index, gap in enumerate(snapshot["coverage_gaps"]):
         if "scope" in gap:

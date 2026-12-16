@@ -7,6 +7,7 @@ from pathlib import Path
 
 from dogstack.snapshot import read_json, validate_snapshot
 
+from .supplies import supplies
 from .java import HTTP_METHODS, IDENTIFIER, Handler, scan_handlers
 from .openapi import OpenAPI, pointer_part, text
 
@@ -23,9 +24,9 @@ def _check_list(values, location: str, allowed=None) -> None:
 
 def _read_config(path: Path | None) -> dict:
     config = read_json(path) if path is not None else {}
-    keys = {"write_annotations", "audience_annotations", "overrides"}
+    keys = {"write_annotations", "audience_annotations", "overrides", "supplies"}
     if not isinstance(config, dict) or config.keys() - keys:
-        raise ValueError("擷取設定只接受 write_annotations、audience_annotations、overrides")
+        raise ValueError("擷取設定只接受 write_annotations、audience_annotations、overrides、supplies")
     config = {"write_annotations": [], "audience_annotations": {}, "overrides": {}, **config}
     _check_list(config["write_annotations"], "write_annotations")
     if not isinstance(config["audience_annotations"], dict) or not isinstance(config["overrides"], dict):
@@ -178,7 +179,7 @@ def extract(args: argparse.Namespace) -> dict:
         "extractor": {"name": "dogstack-spring", "version": "1.0.0"},
         "config_digest": "sha256:" + hashlib.sha256(config_bytes).hexdigest(),
         "entities": entities,
-        "relations": [],
+        "relations": supplies(entities, config.get("supplies", []), evidence, args.config.name if args.config else None),
         "evidence": list(evidence.values()),
         "coverage_gaps": gaps,
     }

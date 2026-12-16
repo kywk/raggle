@@ -204,11 +204,13 @@
     "relation": {
       "type": "object",
       "required": ["kind", "source", "target", "evidence_ids"],
+      "if": {"properties": {"kind": {"const": "supplies"}}},
+      "then": {"required": ["field_path"]},
       "additionalProperties": false,
       "properties": {
         "kind": {
           "enum": [
-            "uses", "navigates_to", "call", "read", "forward", "derive", "validate", "deserialize",
+            "uses", "navigates_to", "call", "supplies", "read", "forward", "derive", "validate", "deserialize",
             "raises", "implements", "defined_in"
           ]
         },

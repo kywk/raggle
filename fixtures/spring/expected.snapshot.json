@@ -223,7 +223,23 @@
       ]
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "kind": "supplies",
+      "source": {
+        "kind": "schema_field",
+        "id": "demo-widgets:POST /demo/widgets/search#output:items[].widgetId"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "demo-widgets:GET /demo/widgets/{widgetId}"
+      },
+      "field_path": "widgetId",
+      "evidence_ids": [
+        "supplies:0"
+      ]
+    }
+  ],
   "evidence": [
     {
       "id": "java:src/main/java/demo/spring/RuntimeController.java:8",
@@ -272,6 +288,12 @@
       "file": "src/main/java/demo/spring/WidgetController.java",
       "line": 13,
       "method": "source-annotation"
+    },
+    {
+      "id": "supplies:0",
+      "file": "openapi.json",
+      "symbol": "#/paths/~1demo~1widgets~1search/post",
+      "method": "inferred"
     }
   ],
   "coverage_gaps": [
