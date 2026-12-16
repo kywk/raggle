@@ -6,7 +6,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-_SCHEMA = json.loads(files("dogstack").joinpath("snapshot-v2.schema.json").read_text(encoding="utf-8"))
+_SCHEMA = json.loads(files("dogstack").joinpath("snapshot-v3.schema.json").read_text(encoding="utf-8"))
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 _OPERATION_ID = Draft202012Validator(_SCHEMA["$defs"]["operation_id"])
 _ENTITY_KINDS = frozenset(_SCHEMA["$defs"]["entity_kind"]["enum"])
@@ -14,6 +14,7 @@ _FIELD_RELATION = ({"schema_field"}, {"schema_field"})
 _RELATION_ENDPOINTS = {
     "uses": ({"feature"}, {"operation"}),
     "navigates_to": ({"feature"}, {"feature"}),
+    "supplies": ({"schema_field"}, {"operation"}),
     "call": ({"operation"}, {"operation"}),
     "read": _FIELD_RELATION,
     "forward": _FIELD_RELATION,
@@ -21,6 +22,8 @@ _RELATION_ENDPOINTS = {
     "validate": _FIELD_RELATION,
     "deserialize": _FIELD_RELATION,
     "raises": ({"symbol"}, {"error_code"}),
+    "invokes": ({"symbol"}, {"symbol"}),
+    "imports": ({"symbol"}, {"symbol"}),
     "implements": ({"symbol"}, {"operation"}),
     "defined_in": (_ENTITY_KINDS, {"evidence"}),
 }
@@ -92,6 +95,20 @@ def _check_references(snapshot: dict) -> None:
             raise ContractError(path, f"unknown local {kind} ID {identifier!r}")
         return item
 
+    if snapshot["extractor"]["name"] == "ai-extracted":
+        for collection in ("entities", "relations"):
+            for index, item in enumerate(snapshot[collection]):
+                path = f"/{collection}/{index}"
+                if not all(entries.get(("evidence", key), {}).get("method") == "ai-extracted"
+                           and "line" in entries["evidence", key] for key in item["evidence_ids"]):
+                    raise ContractError(path, "AI extraction requires file and line evidence")
+                if collection == "entities":
+                    for field in ("title", "summary", "keywords", "audiences", "effect", "required_roles"):
+                        if field in item and item.get("field_sources", {}).get(field) != "ai_proposed":
+                            raise ContractError(path, "AI extraction requires ai_proposed fields")
+                elif item["kind"] == "supplies" and item.get("origin") != "ai_proposed":
+                    raise ContractError(path, "AI extraction requires ai_proposed supplies")
+
     for collection in ("entities", "relations", "coverage_gaps"):
         for index, item in enumerate(snapshot[collection]):
             for position, identifier in enumerate(item["evidence_ids"]):
@@ -105,6 +122,8 @@ def _check_references(snapshot: dict) -> None:
             raise ContractError(f"{path}/id", f"feature ID must identify service {service!r}")
         if kind == "operation" and identifier != f"{service}:{entity['method']} {entity['route']}":
             raise ContractError(f"{path}/id", "operation ID must match the service, method and route")
+        if kind == "symbol" and entity["range"][0] > entity["range"][1]:
+            raise ContractError(f"{path}/range", "reversed line range")
         if kind == "schema_field":
             check_reference("operation", entity["operation_id"], service, f"{path}/operation_id")
         if "detail_feature_id" in entity:
@@ -135,6 +154,28 @@ def _check_references(snapshot: dict) -> None:
                 reference["kind"], reference["id"], reference.get("service", service),
                 f"/relations/{index}/{endpoint}/id",
             )
+
+        if kind in ("invokes", "imports"):
+            for side in ("source", "target"):
+                ref = relation[side]
+                if ref.get("service", service) != service or (
+                    kind == "imports" and entries["symbol", ref["id"]]["symbol_kind"] != "module"
+                ):
+                    raise ContractError(f"/relations/{index}/{side}", "expected local symbol (module for imports)")
+        if kind == "supplies":
+            source, target = relation["source"], relation["target"]
+            field = entries.get(("schema_field", source["id"]))
+            if source.get("service", service) != service or field["direction"] != "output":
+                raise ContractError(f"/relations/{index}/source", "expected a local output field")
+            if target.get("service", service) == service:
+                params = entries["operation", target["id"]].get("params", [])
+                if not any(p["name"] == relation["field_path"] for p in params):
+                    raise ContractError(f"/relations/{index}/field_path", "unknown parameter")
+            methods = {entries["evidence", key]["method"] for key in relation["evidence_ids"]}
+            allowed = {"declared": {"declared"}, "extracted": {"inferred"},
+                       "reviewed": {"reviewed", "inferred"}, "ai_proposed": {"ai-extracted", "inferred"}}
+            if len(methods) != 1 or not methods <= allowed.get(relation.get("origin"), {"declared", "inferred"}):
+                raise ContractError(f"/relations/{index}/evidence_ids", "invalid supplies evidence method")
 
     for index, gap in enumerate(snapshot["coverage_gaps"]):
         if "scope" in gap:

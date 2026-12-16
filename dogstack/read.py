@@ -38,6 +38,7 @@ def _select_entities(
         cursor.execute(
             """SELECT kind, id, title, summary, keywords, audiences, required_roles, evidence_ids, attributes
                FROM entity WHERE snapshot_id = %(snapshot_id)s AND audiences && %(audiences)s::text[]
+                 AND (attributes #>> '{field_sources,audiences}') IS DISTINCT FROM 'ai_proposed'
                  AND (%(kind)s::text IS NULL OR kind = %(kind)s)
                  AND (%(entity_id)s::text IS NULL OR id = %(entity_id)s)
                  AND attributes @> %(attributes)s
@@ -115,6 +116,7 @@ def get(
             {identifier for entity in result.entities for identifier in entity["evidence_ids"]},
         )
         return EntitySelection("complete", result.snapshot, tuple(
-            {**entity, "evidence": tuple(evidence[key] for key in entity["evidence_ids"] if key in evidence)}
+            {**entity, "field_sources": entity["attributes"].get("field_sources", {}),
+             "evidence": tuple(evidence[key] for key in entity["evidence_ids"] if key in evidence)}
             for entity in result.entities
         ))

@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "service": "demo-nuxt-web",
   "repo": "https://example.invalid/demo-nuxt-web",
   "commit": "1111111111111111111111111111111111111111",
@@ -12,6 +12,13 @@
     {
       "kind": "feature",
       "id": "demo-nuxt-web:feature/(case)%2Fclaims%2F%5BclaimId%5D%2Findex",
+      "field_sources": {
+        "title": "declared",
+        "summary": "declared",
+        "keywords": "declared",
+        "audiences": "declared",
+        "required_roles": "declared"
+      },
       "title": "理賠案件詳情",
       "summary": "查看一筆合成案件。",
       "keywords": [
@@ -32,6 +39,13 @@
     {
       "kind": "feature",
       "id": "demo-nuxt-web:feature/claims%2Findex",
+      "field_sources": {
+        "title": "declared",
+        "summary": "declared",
+        "keywords": "declared",
+        "audiences": "declared",
+        "required_roles": "extracted"
+      },
       "title": "理賠進度",
       "summary": "查看已送件案件的進度。",
       "keywords": [
@@ -51,6 +65,13 @@
     {
       "kind": "feature",
       "id": "demo-nuxt-web:feature/claims%2Fnote",
+      "field_sources": {
+        "title": "declared",
+        "summary": "declared",
+        "keywords": "extracted",
+        "audiences": "declared",
+        "required_roles": "extracted"
+      },
       "title": "新增案件備註",
       "summary": "前往填寫備註的交易入口。",
       "keywords": [],
@@ -69,6 +90,13 @@
       "id": "demo-nuxt-web:GET /health",
       "title": "GET /health",
       "summary": "",
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "extracted",
+        "effect": "declared"
+      },
       "keywords": [],
       "audiences": [],
       "method": "GET",

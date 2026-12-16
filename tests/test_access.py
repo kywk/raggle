@@ -203,3 +203,69 @@ def test_ci_own_writes_succeed_and_direct_sql_cannot_write_elsewhere(db_dsn, rol
                    VALUES (%s, 'demo-stage', 'demo', %s, %s)""",
                 (staff_ref.service, staff_ref.commit, started),
             )
+
+
+def test_dr_a20_review_gate(db_dsn, role_connection, tmp_path, capsys):
+    import json
+    import shutil
+
+    from dogstack import cli
+    from dogstack.analyze import analyze
+    from dogstack.catalog import export_catalog
+    from dogstack.read import get
+
+    shutil.copytree(FIXTURES / "spring", tmp_path, dirs_exist_ok=True)
+    service = "demo-widgets"
+    target = f"{service}:GET /demo/widgets/runtime"
+    item = {"id": target, "kind": "operation", "status": "ai_proposed",
+            "file": "openapi.json", "line": 60}
+    entries = [dict(item, field=field, value=value) for field, value in (
+        ("summary", "合成執行狀態"), ("audiences", ["policyholder"]),
+        ("effect", "read"), ("required_roles", ["demo-reader"]),
+    )]
+    proposals = tmp_path / "proposals.json"
+    proposals.write_text(json.dumps({"entries": entries}))
+    repo = "https://example.invalid/demo-widgets"
+    assert cli.main(["analyze", "--root", str(tmp_path), "--service", service, "--repo", repo,
+                     "--commit", "a" * 40, "--enrich", str(proposals)]) == 0
+    snapshot = json.loads(capsys.readouterr().out)
+    overlay = tmp_path / ".dogstack/metadata.yaml"
+    assert read_json(overlay)["entries"] == entries
+    operation = next(e for e in snapshot["entities"] if e["id"] == target)
+    assert operation["audiences"] == [] and operation["effect"] == "write"
+    # Raw snapshots from a different producer must be normalized on import too.
+    operation.update(audiences=["policyholder"], effect="read", required_roles=["demo-reader"])
+    with psycopg.connect(db_dsn) as admin:
+        admin.execute("INSERT INTO dataset VALUES ('widgets', 'demo-owner')")
+        admin.execute("INSERT INTO service (id, dataset_id) VALUES (%s, 'widgets')", (service,))
+        ref = import_snapshot(admin, snapshot)
+        promote_snapshot(admin, service, ref.commit)
+        assert admin.execute("""SELECT audiences, required_roles, attributes->>'effect' FROM entity
+                                WHERE id = %s""", (target,)).fetchone() == ([], [], "write")
+        # Simulate a writer bypassing application normalization.
+        admin.execute("UPDATE entity SET audiences = ARRAY['policyholder'] WHERE id = %s", (target,))
+
+    register = _register_consumer(POLICYHOLDER, ["policyholder"], ["widgets"])
+    request = dict(service=service, kind="operation", entity_id=target)
+    with role_connection("dogstack_app", register) as connection:
+        assert get(connection, POLICYHOLDER, **request).status == "no_version"
+        assert target not in {o["id"] for o in export_catalog(connection, POLICYHOLDER)["operations"]}
+        with connection.transaction():
+            _set_direct_context(connection, POLICYHOLDER, "policyholder")
+            assert not connection.execute("SELECT id FROM entity WHERE id = %s", (target,)).fetchall()
+
+        for entry in entries:
+            if entry["field"] != "summary":
+                entry["status"] = "reviewed"
+        overlay.write_text(json.dumps({"entries": entries}))
+        reviewed = analyze(root=tmp_path, service=service, repo=repo, commit="b" * 40)
+        with psycopg.connect(db_dsn) as admin:
+            ref = import_snapshot(admin, reviewed)
+            promote_snapshot(admin, service, ref.commit)
+        entity = get(connection, POLICYHOLDER, **request).entities[0]
+        assert entity["field_sources"]["effect"] == "reviewed"
+        assert entity["field_sources"]["summary"] == "ai_proposed"
+        assert entity["summary"] == "合成執行狀態"
+        assert target in {o["id"] for o in export_catalog(connection, POLICYHOLDER)["operations"]}
+        with pytest.raises(ValueError, match="reviewed"):
+            analyze(root=tmp_path, service=service, repo=repo, commit="b" * 40, proposals=read_json(proposals))

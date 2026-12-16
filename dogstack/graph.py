@@ -44,6 +44,7 @@ class GraphRelation:
     field_path: str | None
     evidence_ids: tuple[str, ...]
     evidence: tuple[dict, ...] = ()
+    origin: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -264,6 +265,7 @@ def _adjacent(
                    LEFT JOIN versions AS src ON src.service = r.source_service AND src.service <> owner.service_id
                    LEFT JOIN versions AS dst ON dst.service = r.target_service AND dst.service <> owner.service_id
                    WHERE r.snapshot_id = ANY(%(selected)s)
+                     AND r.origin IS DISTINCT FROM 'ai_proposed'
                      AND (%(kinds)s::text[] IS NULL OR r.kind = ANY(%(kinds)s))
                      AND ((%(outgoing)s AND (r.source_service, r.source_kind, r.source_id)
                                = (%(service)s, %(kind)s, %(id)s))
@@ -295,7 +297,7 @@ def _adjacent(
             target = NodeRef(selected[row["target_snapshot"]], row["target_kind"], row["target_id"])
             relation = GraphRelation(
                 selected[row["snapshot_id"]], row["ordinal"], row["kind"], source, target,
-                row["field_path"], tuple(row["evidence_ids"]),
+                row["field_path"], tuple(row["evidence_ids"]), origin=row["origin"],
             )
             adjacent.append((relation, target if row["forward"] else source))
         return tuple(adjacent)

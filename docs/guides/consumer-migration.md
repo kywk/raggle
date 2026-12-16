@@ -2,7 +2,7 @@
 
 | 舊入口 | PostgreSQL client library |
 |---|---|
-| Bloodhound 直接讀快照 JSON、`scope.json` | 擷取器以 `snapshot-v2` 交付合成快照，`bloodhound_report` 與分析器用 `dogstack.read.get`、`dogstack.graph.graph` 查詢 |
+| Bloodhound 直接讀快照 JSON、`scope.json` | 擷取器以 `snapshot-v3` 交付合成快照，`bloodhound_report` 與分析器用 `dogstack.read.get`、`dogstack.graph.graph` 查詢 |
 | Charlotte `SnapshotIndex`、接受部署清單的 `resolve_deployment`、直接查詢部署與快照表 | `DogstackResolver` 用 `dogstack.deployment.resolve_deployment` 取得部署區間、標籤、`SnapshotRef` 與快照中繼資料 |
 | Charlotte `Locator` | 錯誤碼用 `dogstack.graph.locate_error`，堆疊符號用 `dogstack.read.get` |
 
@@ -119,7 +119,7 @@ Bloodhound 用 `demo_bh_reader` 連線，指定 `demo-bloodhound` 與 `impact-an
 
 ## Bloodhound
 
-**BH-11 擷取器。** 將 Java 擷取結果輸出為 `snapshot-v2`。以 `{service}:{METHOD} {route_template}` 識別操作，為操作填 `effect` 與 `audiences`。將欄位輸出成 `schema_field`（`operation_id`、`direction`、`path`、`type`），為可查詢的欄位也標記受眾。跨服務關聯的端點填入 `service`，各筆證據保留檔案、行號或符號。欄位消費關聯從來源欄位指向消費端欄位，保留投影與別名。以 CLI `import`、`promote` 重播 A–H，並用 `graph` 查回案例 A 的消費關聯及證據行號。[Spring 擷取器範例](../../extractors/spring/README.md)
+**BH-11 擷取器。** 將 Java 擷取結果輸出為 `snapshot-v3`。以 `{service}:{METHOD} {route_template}` 識別操作，為操作填 `effect` 與 `audiences`。將欄位輸出成 `schema_field`（`operation_id`、`direction`、`path`、`type`），為可查詢的欄位也標記受眾。跨服務關聯的端點填入 `service`，各筆證據保留檔案、行號或符號。欄位消費關聯從來源欄位指向消費端欄位，保留投影與別名。以 CLI `import`、`promote` 重播 A–H，並用 `graph` 查回案例 A 的消費關聯及證據行號。[Spring 擷取器範例](../../extractors/spring/README.md)
 
 **BH-12 影響查詢。** 從 `bloodhound_report` adapter 與分析器移除快照 JSON、`scope.json` 與舊索引讀取。先取起點操作，已知版本時傳入完整 commit，省略時取最新正式快照。若輸入是文字，可先用 `search` 指定 `kind="operation"`，取得操作 ID 及 `snapshot.commit`。只傳 `commit` 時會固定起點服務，跨服務端點依預設版本規則解析。[文字檢索](search.md)
 
@@ -224,3 +224,7 @@ CLI 範例為 `dogstack find --kind operation --filters '{"effect":"read","respo
 | schema_field | operation_id、direction、path、type |
 | symbol | symbol |
 | error_code | code |
+
+## v3 欄位來源
+
+Bloodhound 與 Charlotte 改用 `get` 回傳實體的 `field_sources` 判讀各欄位來源，使用回傳的生效權限值。圖查詢可指定 `relation_kinds=("supplies",)`，由關聯的 `origin` 與 evidence 的 method 辨識宣告與推斷。推斷邊不代表參數已核准，目錄包以該消費系統對該版關聯的確認為準。

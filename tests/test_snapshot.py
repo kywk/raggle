@@ -11,7 +11,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 def test_packaged_schema_is_valid():
-    schema = files("dogstack").joinpath("snapshot-v2.schema.json")
+    schema = files("dogstack").joinpath("snapshot-v3.schema.json")
     Draft202012Validator.check_schema(json.loads(schema.read_text(encoding="utf-8")))
 
 

@@ -27,13 +27,48 @@ def _read_releases(scope: ReadScope) -> list[tuple]:
                        FROM (SELECT kind, id, title, summary, keywords, required_roles, attributes
                              FROM entity
                              WHERE snapshot_id = r.id AND audiences && %(audiences)s::text[]
+                               AND (attributes #>> '{field_sources,audiences}') IS DISTINCT FROM 'ai_proposed'
+                               AND (attributes #>> '{field_sources,effect}') IS DISTINCT FROM 'ai_proposed'
                                AND (kind = 'feature' OR (kind = 'operation' AND attributes->>'effect' = 'read'))
                        ) AS e),
-                      (SELECT jsonb_agg(to_jsonb(c) - 'snapshot_id') FROM card AS c WHERE c.snapshot_id = r.id)
+                      (SELECT jsonb_agg(to_jsonb(c) - 'snapshot_id') FROM card AS c WHERE c.snapshot_id = r.id),
+                      (SELECT jsonb_agg(jsonb_build_array(edge.target_id, edge.field_path,
+                                  'user_select:' || (f.attributes->>'operation_id') || '#' || (f.attributes->>'path')))
+                       FROM relation edge
+                       JOIN entity f ON f.snapshot_id = edge.snapshot_id AND f.kind = 'schema_field'
+                                    AND f.id = edge.source_id AND f.audiences && %(audiences)s::text[]
+                       JOIN evidence ev ON ev.snapshot_id = edge.snapshot_id AND ev.id = edge.evidence_ids[1]
+                       LEFT JOIN supply_confirmation sc ON sc.snapshot_id = edge.snapshot_id
+                            AND sc.ordinal = edge.ordinal AND sc.consumer_id = current_setting('dogstack.consumer')
+                       WHERE edge.snapshot_id = r.id AND edge.kind = 'supplies'
+                         AND edge.origin IS DISTINCT FROM 'ai_proposed'
+                         AND ((edge.origin = 'reviewed' AND ev.location->>'method' = 'reviewed')
+                              OR ev.location->>'method' = 'declared'
+                              OR sc.ordinal IS NOT NULL))
                FROM releases AS r""",
             {"datasets": list(scope.dataset_ids), "audiences": list(scope.audiences)},
         )
         return cursor.fetchall()
+
+
+def _bind_parameters(operations, supplies):
+    for operation in operations:
+        for param in operation["params"]:
+            choices = supplies.get((operation["id"], param["name"]), set())
+            if param["source"] is None and len(choices) == 1:
+                param["source"] = next(iter(choices))
+            elif (param["source"] or "").startswith("user_select:") and param["source"] not in choices:
+                param["source"] = None
+
+
+def _bound_features(features, operations):
+    # Feature parameters have no supplies endpoint. Require the same approved
+    # parameter and source on a visible operation.
+    approved = {(p["name"], p["source"]) for op in operations for p in op["params"]}
+    return [feature for feature in features if all(
+        not p["source"].startswith("user_select:") or (p["name"], p["source"]) in approved
+        for p in feature["params"]
+    )]
 
 
 def _has_parameter_sources(params: list[dict], available_fields: dict[str, set[str]]) -> bool:
@@ -58,7 +93,8 @@ def _project_feature(entity: dict) -> dict:
         "url_template": attributes["url_template"],
         "params": attributes.get("params", []),
         "kind": attributes["feature_kind"],
-        "required_roles": entity["required_roles"],
+        "required_roles": [] if attributes.get("field_sources", {}).get("required_roles") == "ai_proposed"
+                          else entity["required_roles"],
     }
 
 
@@ -109,7 +145,10 @@ def export_catalog(connection: Connection, reader: ReaderIdentity) -> dict:
         features: list[dict] = []
         operations: list[dict] = []
         cards: list[tuple[str, dict]] = []
-        for snapshot_id, service, commit, digest, entities, snapshot_cards in _read_releases(scope):
+        supplies = {}
+        for snapshot_id, service, commit, digest, entities, snapshot_cards, edges in _read_releases(scope):
+            for target, name, source in edges or ():
+                supplies.setdefault((target, name), set()).add(source)
             snapshots[service] = SnapshotRef(snapshot_id, service, commit, digest)
             for entity in entities or ():
                 if entity["kind"] == "feature":
@@ -118,8 +157,10 @@ def export_catalog(connection: Connection, reader: ReaderIdentity) -> dict:
                     operations.append(_project_operation(entity, service))
             cards.extend((service, card) for card in snapshot_cards or ())
 
+        _bind_parameters(operations, supplies)
         operations, available_fields = _available_operations(operations)
-        features = [feature for feature in features if _has_parameter_sources(feature["params"], available_fields)]
+        features = [feature for feature in _bound_features(features, operations)
+                    if _has_parameter_sources(feature["params"], available_fields)]
         feature_ids = {feature["id"] for feature in features}
         for operation in operations:
             if operation["detail_feature_id"] not in feature_ids:

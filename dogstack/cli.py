@@ -12,6 +12,7 @@ import psycopg
 from psycopg import connect
 
 from dogstack.access import ReaderIdentity
+from dogstack.analyze import analyze
 from dogstack.catalog import export_catalog
 from dogstack.deployment import resolve_deployment
 from dogstack.embeddings import FakeProvider, configured_provider, embed_snapshot
@@ -124,6 +125,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dogstack", description="Query and publish Dogstack knowledge")
     parser.add_argument("--dsn", default=os.environ.get("DOGSTACK_DSN"), help="Defaults to DOGSTACK_DSN")
     commands = parser.add_subparsers(dest="command", required=True)
+    command = commands.add_parser("analyze", help="Extract and validate a checkout without a database")
+    command.add_argument("--root", type=Path, default=Path.cwd())
+    command.add_argument("--commit", required=True)
+    command.add_argument("--config", type=Path)
+    command.add_argument("--service")
+    command.add_argument("--repo")
+    command.add_argument("--openapi", default="openapi.json")
+    command.add_argument("--enrich", nargs="?", const="-", metavar="FILE",
+                         help="Validate local AI proposals from FILE or stdin and update metadata.yaml")
+    command.add_argument("--java-root", default="src/main/java")
     reader = _reader_options()
 
     command = commands.add_parser("search", parents=[reader], help="Search visible entities")
@@ -198,12 +209,25 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if not args.dsn:
+    if args.command != "analyze" and not args.dsn:
         parser.error("set DOGSTACK_DSN or provide --dsn")
 
     try:
-        with connect(args.dsn) as connection:
-            result = args.run(connection, args)
+        if args.command == "analyze":
+            proposals = None
+            if args.enrich is not None:
+                proposals = json.load(sys.stdin) if args.enrich == "-" else read_json(Path(args.enrich))
+                if not isinstance(proposals, dict):
+                    raise ValueError("expected a metadata object")
+            result = analyze(
+                proposals=proposals, root=args.root, commit=args.commit, config=args.config,
+                service=args.service, repo=args.repo, openapi=args.openapi, java_root=args.java_root,
+            )
+            print(json.dumps({"coverage_gaps": result["coverage_gaps"], "symbol_coverage": False},
+                             ensure_ascii=False), file=sys.stderr)
+        else:
+            with connect(args.dsn) as connection:
+                result = args.run(connection, args)
     except psycopg.errors.InsufficientPrivilege:
         error = {"error": "permission_denied", "message": "database role lacks permission"}
     except psycopg.Error as exception:

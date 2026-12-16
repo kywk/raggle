@@ -20,7 +20,7 @@ def test_catalog_dr_a7(db_dsn, role_connection, monkeypatch, capsys):
     api = read_json(FIXTURES / "demo-claims-api.snapshot.json")
     web = read_json(FIXTURES / "demo-policyholder-web.snapshot.json")
     staff = read_json(FIXTURES / "demo-claims-review.snapshot.json")
-    search, detail, write, _ = api["entities"]
+    search, detail, write, status = api["entities"]
     search["response_fields"][0].pop("llm_visible")
 
     def extra_operation(name, **overrides):
@@ -45,6 +45,15 @@ def test_catalog_dr_a7(db_dsn, role_connection, monkeypatch, capsys):
     }
     old = {**api, "commit": "a" * 40, "entities": [extra_operation("older-release")]}
     preview = {**api, "commit": "b" * 40, "entities": [extra_operation("unpublished")]}
+    # Explicitly declare the field binding in the active release.
+    from extractors.spring.supplies import supplies
+    field = dict(status, id="search-id", operation_id=search["id"], path="items[].claimId")
+    api["entities"].append(field)
+    evidence = {}
+    api["relations"] = supplies([field, detail], [
+        {"field": field["id"], "operation": detail["id"], "param": "claimId"},
+    ], evidence, "config.json")
+    api["evidence"].extend(evidence.values())
     with psycopg.connect(db_dsn) as admin:
         for snapshot in (api, web, staff, unshared):
             service = snapshot["service"]

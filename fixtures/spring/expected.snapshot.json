@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "service": "demo-widgets",
   "repo": "https://example.invalid/demo-widgets",
   "commit": "4444444444444444444444444444444444444444",
@@ -10,6 +10,13 @@
   "config_digest": "sha256:6ca447740856c7d5b07d5f71215e5331baa1517413dddc4901d2084daa3a6850",
   "entities": [
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "declared",
+        "effect": "declared"
+      },
       "kind": "operation",
       "id": "demo-widgets:GET /demo/widgets/refresh",
       "title": "整理組件狀態",
@@ -29,6 +36,13 @@
       ]
     },
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "extracted",
+        "effect": "extracted"
+      },
       "kind": "operation",
       "id": "demo-widgets:GET /demo/widgets/runtime",
       "title": "runtimeStatus",
@@ -45,6 +59,13 @@
       ]
     },
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "declared",
+        "audiences": "declared",
+        "effect": "declared"
+      },
       "kind": "operation",
       "id": "demo-widgets:POST /demo/widgets/search",
       "title": "查詢組件清單",
@@ -99,6 +120,12 @@
       ]
     },
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "declared"
+      },
       "kind": "schema_field",
       "id": "demo-widgets:POST /demo/widgets/search#output:items[].active",
       "operation_id": "demo-widgets:POST /demo/widgets/search",
@@ -116,6 +143,12 @@
       ]
     },
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "declared"
+      },
       "kind": "schema_field",
       "id": "demo-widgets:POST /demo/widgets/search#output:items[].widgetId",
       "operation_id": "demo-widgets:POST /demo/widgets/search",
@@ -133,6 +166,12 @@
       ]
     },
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "declared"
+      },
       "kind": "schema_field",
       "id": "demo-widgets:POST /demo/widgets/search#output:total",
       "operation_id": "demo-widgets:POST /demo/widgets/search",
@@ -150,6 +189,13 @@
       ]
     },
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "declared",
+        "effect": "extracted"
+      },
       "kind": "operation",
       "id": "demo-widgets:GET /demo/widgets/{widgetId}",
       "title": "讀取組件",
@@ -189,6 +235,12 @@
       ]
     },
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "declared"
+      },
       "kind": "schema_field",
       "id": "demo-widgets:GET /demo/widgets/{widgetId}#output:active",
       "operation_id": "demo-widgets:GET /demo/widgets/{widgetId}",
@@ -206,6 +258,12 @@
       ]
     },
     {
+      "field_sources": {
+        "title": "extracted",
+        "summary": "extracted",
+        "keywords": "extracted",
+        "audiences": "declared"
+      },
       "kind": "schema_field",
       "id": "demo-widgets:GET /demo/widgets/{widgetId}#output:widgetId",
       "operation_id": "demo-widgets:GET /demo/widgets/{widgetId}",
@@ -223,7 +281,24 @@
       ]
     }
   ],
-  "relations": [],
+  "relations": [
+    {
+      "origin": "extracted",
+      "kind": "supplies",
+      "source": {
+        "kind": "schema_field",
+        "id": "demo-widgets:POST /demo/widgets/search#output:items[].widgetId"
+      },
+      "target": {
+        "kind": "operation",
+        "id": "demo-widgets:GET /demo/widgets/{widgetId}"
+      },
+      "field_path": "widgetId",
+      "evidence_ids": [
+        "supplies:0"
+      ]
+    }
+  ],
   "evidence": [
     {
       "id": "java:src/main/java/demo/spring/RuntimeController.java:8",
@@ -272,6 +347,12 @@
       "file": "src/main/java/demo/spring/WidgetController.java",
       "line": 13,
       "method": "source-annotation"
+    },
+    {
+      "id": "supplies:0",
+      "file": "openapi.json",
+      "symbol": "#/paths/~1demo~1widgets~1search/post",
+      "method": "inferred"
     }
   ],
   "coverage_gaps": [

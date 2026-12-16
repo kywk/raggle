@@ -35,3 +35,7 @@ uv run --locked pytest tests extractors
 | DR-A12 | `tests/test_access.py::test_ci_own_writes_succeed_and_direct_sql_cannot_write_elsewhere` | CI 身分只能寫入自己的資料集 |
 
 另可執行 `uv run --locked pytest tests/test_cli.py`，重播 CLI 匯入、正式化與受控查詢的主接縫。[CLI 使用方式](../docs/guides/cli.md)
+
+## 參數供給與分析
+
+在相同測試資料庫環境使用 `uv run --locked pytest -v -k 'dr_a18 or dr_a19 or dr_a20'`。DR-A18 核對宣告與推斷、消費系統確認及目錄包。DR-A19 比較兩種框架重跑輸出與宣告優先序。DR-A20 以合成提案重播審核前後的直接 SQL、get 與目錄包。
