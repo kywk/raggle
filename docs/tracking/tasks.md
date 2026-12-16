@@ -28,6 +28,27 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 | DR-14 遷移說明 | [Bloodhound 與 Charlotte 遷移指南](../guides/consumer-migration.md)，涵蓋 client library 接入、舊介面替換與驗收 | DR-07 | 兩個 repo 的改寫任務可直接引用 |
 | DR-15 驗證命令 | 補 `.agent-rules/verification.md` 的可重播驗證命令與 `.agent-rules/tracking.md` 追蹤方式 | DR-08 | 新加入的 agent 可依文件重播 DR-A1～A12 |
 
+## 第二階段：多樣態查詢與呼叫鏈（[ADR 0003](../adr/0003-multimodal-retrieval-on-postgresql.md)）
+
+| 任務 | 內容 | 前置 | 完成條件 |
+|---|---|---|---|
+| DR-16 向量儲存與補算 | migration：移除 `entity.embedding`、新增以模型區分的向量表與 HNSW 部分索引；`dogstack embed`（批次、內容雜湊沿用、OpenAI-compatible 供應方、決定性假供應方）；pgvector ≥ 0.8 檢查 | DR-15 | DR-A15 通過 |
+| DR-17 混合檢索 | `search` 新增 `mode`（hybrid 預設），SQL 內 RRF 合併、完全相符置頂、iterative scan、降級標示；合成換句話說題組 | DR-16 | DR-A13（以假供應方驗契約＋真實模型離線報告）、DR-A14 通過；DR-A8 不退步 |
+| DR-18 結構化查詢 | `find`：各實體種類屬性白名單、JSONB 包含查詢、GIN 索引；CLI 與 MCP 封裝 | DR-15 | DR-A16 通過 |
+| DR-19 Spring 呼叫鏈 | Spring 擷取器出站 client wrapper 設定、同服務方法追蹤、`implements` 與 `call`、動態網址與非 HTTP 覆蓋缺口；合成三層服務 fixture | DR-12 | DR-A17 通過 |
+| DR-20 參數供給 | 快照 schema 新增 `supplies`；擷取器宣告設定與名稱型別推斷；目錄包 `user_select:` 只採宣告或已確認者 | DR-12、DR-10 | DR-A18 通過 |
+| DR-21 文件與遷移 | 更新 search 指南、CLI／MCP 指南、Bloodhound 與 Charlotte 遷移說明（預設 hybrid、需重播時指定 lexical） | DR-17、DR-18 | 指南可重播 DR-A13～A18 |
+
+## 第三階段：通用分析腳本、欄位來源與符號層級（[ADR 0004](../adr/0004-analysis-pipeline-deterministic-first-ai-overlay.md)）
+
+| 任務 | 內容 | 前置 | 完成條件 |
+|---|---|---|---|
+| DR-22 分析協調器 | 快照 `schema_version: 3`（欄位來源、`invokes`、`imports`、symbol 屬性）；`dogstack analyze`：技術棧辨識、呼叫既有 Nuxt／Spring 擷取器、合併覆蓋檔、驗證與覆蓋缺口報告 | DR-20 | DR-A19 通過 |
+| DR-23 欄位來源與覆蓋檔 | 欄位來源儲存與優先序；權限類 `ai_proposed` 不生效（應用層＋RLS＋匯出器）；`.dogstack/metadata.yaml` schema；`analyze --enrich` 與 skill 改寫（提案附證據、審閱流程、全 AI 模式） | DR-22 | DR-A20 通過；skill 可在合成 repo 產生提案 |
+| DR-24 CI 範本 | `ci/gitlab/dogstack.gitlab-ci.yml`：MR 預覽匯入、合併後 promote、匯入後 `embed`；只用確定性步驟 | DR-22、DR-16 | DR-A21 以合成服務重播通過 |
+| DR-25 呼叫圖供應者 | 供應者介面；CodeGraph SQLite 轉接（在拋棄式 checkout 建索引）；`invokes`、`imports`、`implements`；`graph` 混合走訪 | DR-22 | DR-A22 通過；授權與 CI 可用性已確認 |
+| DR-26 保留策略 | `dogstack prune`、快照「符號層級已清除」標示、`graph` 回 `partial_coverage` | DR-25 | DR-A23 通過 |
+
 ## 平行化
 
 - DR-11、DR-12 只依賴 DR-02，可與 DR-03～DR-09 平行。
@@ -37,4 +58,6 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 ## 待部署端決定
 
 - 正式 PostgreSQL 與 Flyway 執行位置、CI 寫入 role 的發放方式。
+- CodeGraph（npm 套件）的授權條款與 CI runner 可否安裝。
+- embedding 模型與供應端點（建議自建 bge-m3，1024 維；本庫只綁定 OpenAI-compatible 介面與設定）、pgvector ≥ 0.8 的可用性。
 - 資料集負責人、消費系統綁定與受眾上限的正式設定與審核者。

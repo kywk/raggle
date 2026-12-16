@@ -1,16 +1,20 @@
 # Dogstack 架構：知識如何從服務建置走到消費系統
 
-需求見[規格](../requirements/spec.md)，決策見 [ADR 0001](../adr/0001-rebuild-on-postgresql-entity-relation-model.md)、[ADR 0002](../adr/0002-five-layer-access-control-with-audience.md)，用語見 [GLOSSARY](../../GLOSSARY.md)。
+需求見[規格](../requirements/spec.md)，決策見 [ADR 0001](../adr/0001-rebuild-on-postgresql-entity-relation-model.md)、[ADR 0002](../adr/0002-five-layer-access-control-with-audience.md)、[ADR 0003](../adr/0003-multimodal-retrieval-on-postgresql.md)、[ADR 0004](../adr/0004-analysis-pipeline-deterministic-first-ai-overlay.md)，用語見 [GLOSSARY](../../GLOSSARY.md)。
 
 ```mermaid
 flowchart LR
     subgraph 服務 repo
-      SRC[程式碼與設定] --> EX[擷取器<br/>外部產出者]
+      SRC[程式碼與設定] --> AN[dogstack analyze<br/>框架擷取器＋呼叫圖供應者]
+      OVL[.dogstack/metadata.yaml<br/>MR 審核的覆蓋檔] --> AN
+      AN --> EX[快照 JSON]
+      ENR[analyze --enrich<br/>AI 提案] -.->|寫入提案| OVL
     end
     EX --> VAL[快照驗證]
     VAL -->|CI 寫入身分<br/>只寫自己的資料集| IMP[匯入器<br/>單一交易發布]
     CD[部署與回滾事件] --> IMP
-    IMP --> PG[(PostgreSQL<br/>實體＋關聯<br/>pg_trgm / pgvector 預留<br/>RLS)]
+    IMP --> PG[(PostgreSQL<br/>實體＋關聯<br/>pg_trgm / pgvector / JSONB<br/>RLS)]
+    EMB[向量補算器<br/>dogstack embed] -->|OpenAI-compatible /embeddings| PG
     PG --> LIB[client library<br/>唯一查詢實作]
     LIB --> CLI[CLI<br/>人與 CI]
     LIB --> MCP[MCP<br/>Streamable HTTP / stdio]
@@ -23,11 +27,15 @@ flowchart LR
 
 | 元件 | 職責 | 不負責 |
 |---|---|---|
-| 擷取器 | 從單一 repo 的固定 commit 產生快照 JSON；回報覆蓋缺口 | 寫資料庫、權限判斷 |
+| 分析協調器（`analyze`） | 辨識技術棧、執行框架擷取器與呼叫圖供應者、依欄位來源優先序合併覆蓋檔、產生快照與覆蓋缺口報告 | 寫資料庫、在 CI 呼叫 AI |
+| 擷取器 | 框架層級：從單一 repo 的固定 commit 擷取功能、操作、欄位與跨服務關聯（含後端出站呼叫鏈） | 寫資料庫、權限判斷、向量化 |
+| 呼叫圖供應者 | 語言層級：符號、`invokes`、`imports`、`implements`；第一個實作讀 CodeGraph 索引 | 判斷受眾與讀寫效果 |
+| AI 補缺（`--enrich`） | 為缺漏的描述、同義詞與權限提案產生覆蓋檔，附依據證據 | 直接寫資料庫、讓權限提案生效 |
+| 向量補算器 | 為已匯入快照的實體向量化，寫入以模型區分的向量表；內容雜湊未變者沿用 | 改動快照內容或 digest |
 | 快照驗證 | JSON schema、參照完整性、受眾與 effect 必填檢查 | 語意正確性（由服務維護者負責） |
 | 匯入器 | 原子發布、冪等、衝突拒絕、預覽／正式狀態、部署紀錄 | 跨資料集寫入 |
 | PostgreSQL | 儲存、檢索索引、RLS 強制資料集與受眾 | 終端使用者角色 |
-| client library | 查詢語意（search / get / graph / resolve_deployment / export_catalog）、應用層權限、稽核紀錄 | 呼叫業務 API |
+| client library | 查詢語意（search 混合檢索 / find 結構化查詢 / get / graph / resolve_deployment / export_catalog）、降級標示、應用層權限、稽核紀錄 | 呼叫業務 API |
 | CLI / MCP | 參數轉換、身分建立（CLI 用設定身分，MCP 用 Corgi 授權 metadata） | 任何查詢邏輯 |
 | 目錄包匯出器 | 依消費系統受眾上限，從正式快照產出決定性目錄包 | 審核（由消費系統 MR 負責） |
 | Skill | 指導 AI agent 產生、驗證、預覽匯入快照 | 自動發布正式快照 |
@@ -40,7 +48,7 @@ flowchart LR
 - `title`、`summary`、`keywords[]`（pg_trgm 索引；兩字詞以 `keywords` 精確比對補足）
 - `audiences[]`、`required_roles[]`（feature 與 operation 必填 audiences）
 - 種類專屬屬性（operation 的 method、route、effect、params；feature 的 url_template、kind）
-- 預留 embedding 欄位（v1 不寫入）
+- 向量不在實體表：存於以「實體＋模型」為鍵的向量表（模型、維度、被嵌入文字雜湊），每個模型一個 HNSW 部分索引
 
 關聯表保存起點、終點、關聯種類、方向、欄位路徑與證據（檔案、行號或符號、擷取方法、投影、別名）。覆蓋缺口以實體或快照層級記錄。
 

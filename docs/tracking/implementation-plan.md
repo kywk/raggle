@@ -17,8 +17,12 @@
 | P2b 參考擷取器 | Nuxt（頁面宣告與 API 呼叫）、Spring（OpenAPI＋標註）＋合成 fixtures | P1a（快照 schema） | 合成 fixtures 產出與預期快照一致 |
 | P2c Skill | 指導 AI agent 對任意 repo 產生→驗證→預覽匯入快照 | P2b、P1e | 以 skill 在合成 repo 從零完成一次預覽匯入 |
 | P3 消費系統改寫 | Bloodhound adapter 改走 client library；Charlotte 改用部署解析與錯誤碼定位（取代 Locator） | P1d | 兩個 repo 的既有驗收以新介面重播通過 |
+| P4a 多樣態查詢 | DR-16 向量儲存、DR-17 混合檢索、DR-18 結構化查詢 | P1d | DR-A13～A16 |
+| P4b 呼叫鏈與參數供給 | DR-19 Spring 出站呼叫鏈、DR-20 `supplies` | P2b | DR-A17、A18 |
+| P5a 通用分析腳本 | DR-22 `analyze`、DR-23 欄位來源與覆蓋檔、DR-24 CI 範本 | P4b（DR-20） | DR-A19～A21 |
+| P5b 符號層級 | DR-25 呼叫圖供應者、DR-26 保留策略 | P5a | DR-A22、A23 |
 
-P2b 可在 P1a 完成後與 P1b～P1e 平行。P3 由各 repo 依自身任務表執行，本 repo 只負責提供穩定 client library 與遷移說明。
+P2b 可在 P1a 完成後與 P1b～P1e 平行。P4a 與 P4b 可平行。保戶智能客服（customer-assistant）首個整合需要 DR-16、17、18、20、22、23、24；DR-19、25、26 平行進行、不阻擋該專案。P3 由各 repo 依自身任務表執行，本 repo 只負責提供穩定 client library 與遷移說明。
 
 ## 部署端（不在本 repo 公開）
 
