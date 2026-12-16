@@ -6,7 +6,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-_SCHEMA = json.loads(files("dogstack").joinpath("snapshot-v2.schema.json").read_text(encoding="utf-8"))
+_SCHEMA = json.loads(files("dogstack").joinpath("snapshot-v3.schema.json").read_text(encoding="utf-8"))
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 _OPERATION_ID = Draft202012Validator(_SCHEMA["$defs"]["operation_id"])
 _ENTITY_KINDS = frozenset(_SCHEMA["$defs"]["entity_kind"]["enum"])
@@ -22,6 +22,8 @@ _RELATION_ENDPOINTS = {
     "validate": _FIELD_RELATION,
     "deserialize": _FIELD_RELATION,
     "raises": ({"symbol"}, {"error_code"}),
+    "invokes": ({"symbol"}, {"symbol"}),
+    "imports": ({"symbol"}, {"symbol"}),
     "implements": ({"symbol"}, {"operation"}),
     "defined_in": (_ENTITY_KINDS, {"evidence"}),
 }
@@ -106,6 +108,8 @@ def _check_references(snapshot: dict) -> None:
             raise ContractError(f"{path}/id", f"feature ID must identify service {service!r}")
         if kind == "operation" and identifier != f"{service}:{entity['method']} {entity['route']}":
             raise ContractError(f"{path}/id", "operation ID must match the service, method and route")
+        if kind == "symbol" and entity["range"][0] > entity["range"][1]:
+            raise ContractError(f"{path}/range", "reversed line range")
         if kind == "schema_field":
             check_reference("operation", entity["operation_id"], service, f"{path}/operation_id")
         if "detail_feature_id" in entity:
@@ -137,6 +141,13 @@ def _check_references(snapshot: dict) -> None:
                 f"/relations/{index}/{endpoint}/id",
             )
 
+        if kind in ("invokes", "imports"):
+            for side in ("source", "target"):
+                ref = relation[side]
+                if ref.get("service", service) != service or (
+                    kind == "imports" and entries["symbol", ref["id"]]["symbol_kind"] != "module"
+                ):
+                    raise ContractError(f"/relations/{index}/{side}", "expected local symbol (module for imports)")
         if kind == "supplies":
             source, target = relation["source"], relation["target"]
             field = entries.get(("schema_field", source["id"]))

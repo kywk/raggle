@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "service": "demo-claims-review",
   "repo": "https://example.invalid/demo-claims-review",
   "commit": "3333333333333333333333333333333333333333",
@@ -43,6 +43,8 @@
       "keywords": ["審核摘要"],
       "audiences": ["staff"],
       "required_roles": ["demo-claims-reviewer"],
+      "language": "java", "symbol_kind": "method", "signature": "getSummary(String)",
+      "file": "demo/ReviewController.java", "range": [12, 23],
       "symbol": "demo.ReviewController#getSummary",
       "evidence_ids": ["review-handler"]
     },

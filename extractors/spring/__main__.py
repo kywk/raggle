@@ -150,7 +150,16 @@ def extract(args: argparse.Namespace) -> dict:
                     "kind": "openapi_schema", "reason": reason,
                     "scope": scope, "evidence_ids": evidence_ids[:1],
                 })
+            sources = dict.fromkeys(("title", "summary", "keywords", "audiences", "effect"), "extracted")
+            sources.update(dict.fromkeys(override, "declared"))
+            if len(matches) == 1:
+                annotations = matches[0].annotations
+                if annotations.intersection(config["audience_annotations"]):
+                    sources["audiences"] = "declared"
+                if annotations.intersection(config["write_annotations"]):
+                    sources["effect"] = "declared"
             entities.append({
+                "field_sources": sources,
                 "kind": "operation", "id": operation_id,
                 "title": text(operation.get("summary")) or text(operation.get("operationId")) or key,
                 "summary": text(operation.get("description")) or text(operation.get("summary")),
@@ -161,6 +170,8 @@ def extract(args: argparse.Namespace) -> dict:
             for field in fields:
                 path = field["path"]
                 entities.append({
+                    "field_sources": {key: sources[key] if key == "audiences" else "extracted"
+                                      for key in ("title", "summary", "keywords", "audiences")},
                     "kind": "schema_field", "id": f"{operation_id}#output:{path}",
                     "operation_id": operation_id, "direction": "output",
                     "title": field["label"], "summary": "", "keywords": [],
@@ -172,7 +183,7 @@ def extract(args: argparse.Namespace) -> dict:
     if stale_overrides:
         raise ValueError(f"覆寫清單含未出現在 OpenAPI 的操作：{', '.join(sorted(stale_overrides))}")
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "service": args.service,
         "repo": args.repo,
         "commit": args.commit,

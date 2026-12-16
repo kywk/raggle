@@ -34,6 +34,7 @@ def supplies(entities, declarations, evidence, config_file):
             location = {"file": config_file, "symbol": f"#/supplies/{index}", "method": "declared"}
         evidence[identifier] = {"id": identifier, **location}
         relations.append({
+            "origin": "extracted" if index is None else "declared",
             "kind": "supplies", "source": {"kind": "schema_field", "id": key},
             "target": {"kind": "operation", "id": target}, "field_path": name,
             "evidence_ids": [identifier],

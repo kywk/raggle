@@ -37,6 +37,8 @@ function recordLocalOperation(operations, id, operation, evidenceId) {
   const { method, route, effect } = operation;
   operations.set(id, {
     kind: "operation", id, title: `${method} ${route}`, summary: "",
+    field_sources: { title: "extracted", summary: "extracted", keywords: "extracted",
+      audiences: "extracted", effect: "declared" },
     keywords: [], audiences: [], method, route, effect, evidence_ids: [evidenceId],
   });
 }
@@ -92,7 +94,7 @@ export function extractSnapshot(root, configBytes, commit) {
   }
 
   return {
-    schema_version: 2,
+    schema_version: 3,
     service, repo, commit,
     extractor: { name, version },
     config_digest: "sha256:" + createHash("sha256").update(configBytes).digest("hex"),

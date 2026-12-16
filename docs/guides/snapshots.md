@@ -1,6 +1,6 @@
 # 產生與驗證服務快照
 
-服務 CI 在固定的 Git commit 執行擷取器，產生 UTF-8 JSON。填入 `schema_version: 2`、服務識別 `service`、來源 `repo`、完整 `commit`、擷取器名稱與版本 `extractor`，以及擷取設定的 SHA-256 摘要 `config_digest`。服務與快照由這些頂層欄位識別，部署紀錄由部署流程提供。[快照 JSON Schema](../../dogstack/snapshot-v2.schema.json)
+服務 CI 在固定的 Git commit 執行擷取器，產生 UTF-8 JSON。填入 `schema_version: 3`、服務識別 `service`、來源 `repo`、完整 `commit`、擷取器名稱與版本 `extractor`，以及擷取設定的 SHA-256 摘要 `config_digest`。服務與快照由這些頂層欄位識別，部署紀錄由部署流程提供。[快照 JSON Schema](../../dogstack/snapshot-v3.schema.json)
 
 `entities`、`relations`、`evidence` 和 `coverage_gaps` 可使用空陣列。每筆實體、關聯與覆蓋缺口透過 `evidence_ids` 引用本快照的證據，證據附來源檔案、擷取方法，以及從 1 起算的行號或程式符號。`coverage_gaps` 的 `scope` 可指向本快照內的實體，省略時代表整份快照。
 
@@ -34,3 +34,16 @@ validate_snapshot(read_json(Path("fixtures/demo-policyholder-web.snapshot.json")
 使用 `uv run pytest tests/test_snapshot.py` 驗證合成保戶網站前端、後端與內部服務快照，以及缺漏欄位與斷參照的錯誤位置。
 
 Spring 服務的執行方式、標註設定與人工覆寫範例見[Spring 參考擷取器](../../extractors/spring/README.md)。
+
+## 從固定 checkout 分析
+
+在 Dogstack 原始碼根目錄執行。Nuxt 先依鎖定檔還原 Node 模組。設定預設依序找服務的 `.dogstack/config.json`、`config.json`，或用 `--config` 指定。Spring 依 OpenAPI 和 Java 目錄辨識，可用 `--openapi`、`--java-root` 改相對路徑。Nuxt 依設定檔名或 pages 目錄辨識。
+
+```sh
+uv run dogstack analyze --root fixtures/nuxt --commit 1111111111111111111111111111111111111111
+uv run dogstack analyze --root fixtures/spring --service demo-widgets --repo https://example.invalid/demo-widgets --commit 4444444444444444444444444444444444444444
+```
+
+stdout 為可匯入的 v3 JSON，stderr 報告覆蓋缺口與符號層是否可用。v2 須重新擷取。符號另填 language、symbol_kind、signature、file、range（起訖行陣列）。invokes 連接本專案符號，imports 限模組。呼叫圖供應者另案實作。
+
+Spring 設定可加 `"supplies": [{"field":"demo-widgets:POST /demo/widgets/search#output:items[].widgetId","operation":"demo-widgets:GET /demo/widgets/{widgetId}","param":"widgetId"}]`。同名同型別的推斷僅供查圖。消費系統審核後由管理者在 `supply_confirmation` 記錄 consumer_id、snapshot_id 和關聯 ordinal。多筆可用供給須明填參數來源，功能須對應可見操作的同名同來源參數。

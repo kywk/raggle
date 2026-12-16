@@ -38,7 +38,9 @@ function assistantMetadata(node) {
   if (!title?.trim() || typeof summary !== "string" || !FEATURE_KINDS.has(featureKind)
     || !audiences?.every((audience) => AUDIENCES.has(audience)) || !keywords || !requiredRoles) return null;
 
-  return { title, summary, keywords, audiences, required_roles: requiredRoles, feature_kind: featureKind };
+  const field_sources = Object.fromEntries(["title", "summary", "keywords", "audiences", "required_roles"]
+    .map(key => [key, properties.has(key) ? "declared" : "extracted"]));
+  return { field_sources, title, summary, keywords, audiences, required_roles: requiredRoles, feature_kind: featureKind };
 }
 
 function memberName(node) {
