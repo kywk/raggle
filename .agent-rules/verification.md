@@ -36,6 +36,25 @@ uv run --locked pytest tests extractors
 
 另可執行 `uv run --locked pytest tests/test_cli.py`，重播 CLI 匯入、正式化與受控查詢的主接縫。[CLI 使用方式](../docs/guides/cli.md)
 
+## DR-A13 真實模型離線評估
+
+設定 `DOGSTACK_TEST_DSN` 與指向本機 Ollama 的 `DOGSTACK_EMBED_BASE_URL`，確認模型已載入後執行：
+
+```sh
+DOGSTACK_EMBED_MODEL=bge-m3 DOGSTACK_EMBED_DIMENSIONS=1024 DOGSTACK_EVAL_REAL=1 \
+  uv run --locked pytest -vs tests/test_search.py -k dr_a13
+```
+
+2026-12-16 使用合成題組（版本 `00b2777`）評估，符合 DR-A13 的兩項門檻，且 DR-A8 的 Top-1 與字面檢索相同。
+
+| 題組 | 模式 | Top-1 | Top-5 |
+|---|---|---:|---:|
+| DR-A13 換句話說 | hybrid | 7/8（87.5%，門檻 85%） | 8/8（100%，門檻 95%） |
+| DR-A8 中文查詢 | hybrid | 13/13（100%） | 13/13（100%） |
+| DR-A8 中文查詢 | lexical | 13/13（100%） | 13/13（100%） |
+
+唯一未命中首位的是「我還有話想附上」。第一名為「變更通訊地址」，正解「新增案件備註」排第二。問句缺少案件情境，可能讓模型難以辨識備註意圖。每題僅有四個候選功能，Top-5 涵蓋全部候選，無法據此推估較大候選集的命中率。
+
 ## 參數供給與分析
 
 在相同測試資料庫環境使用 `uv run --locked pytest -v -k 'dr_a18 or dr_a19 or dr_a20'`。DR-A18 核對宣告與推斷、消費系統確認及目錄包。DR-A19 比較兩種框架重跑輸出與宣告優先序。DR-A20 以合成提案重播審核前後的直接 SQL、get 與目錄包。
