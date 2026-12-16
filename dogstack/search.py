@@ -5,6 +5,7 @@ from typing import Literal
 
 from psycopg import Connection
 from psycopg.rows import tuple_row
+from psycopg.types.json import Jsonb
 
 from dogstack.access import ReaderIdentity, authorized_read
 from dogstack.embeddings import EmbeddingProvider, configured_provider, vectors
@@ -148,3 +149,56 @@ def search(
         scope.match(*(hit.snapshot for hit in hits))
         degraded = mode != "lexical" and not rows[0][-1]
         return SearchResult("complete", hits, "lexical_only" if degraded else None)
+
+
+FILTERS = {
+    "operation": {"method", "effect", "param_name", "param_in", "response_path"},
+    "feature": {"kind", "url_template"},
+    "schema_field": {"operation_id", "direction", "path", "type"},
+    "symbol": {"symbol"},
+    "error_code": {"code"},
+}
+
+
+def _attributes(kind, filters):
+    if kind not in FILTERS or not isinstance(filters, dict) or filters.keys() - FILTERS[kind]:
+        raise ValueError("unsupported find kind or filter")
+    if not all(isinstance(value, str) and value.strip() for value in filters.values()):
+        raise ValueError("expected non-empty string filter values")
+    attributes = filters.copy()
+    if "kind" in attributes:
+        attributes["feature_kind"] = attributes.pop("kind")
+    if "response_path" in attributes:
+        attributes["response_fields"] = [{"path": attributes.pop("response_path")}]
+    # Both constraints must match the same parameter.
+    param = {key: attributes.pop("param_" + key) for key in ("name", "in") if "param_" + key in attributes}
+    if param:
+        attributes["params"] = [param]
+    return attributes
+
+
+def find(
+    connection: Connection, reader: ReaderIdentity, *, kind: str, filters: dict[str, str],
+    text: str | None = None, service: str | None = None, commit: str | None = None, limit: int = 20,
+) -> SearchResult:
+    """Match a fixed set of entity attributes and optional lexical text."""
+    if limit <= 0:
+        raise ValueError("find limit must be positive")
+    attributes = _attributes(kind, filters)
+    query = (text or "").strip()
+    with authorized_read(connection, reader, "find") as scope:
+        if scope is None or not scope.dataset_ids or not scope.audiences:
+            return SearchResult("no_version")
+        params = _params(scope, service, commit, kind, query, limit)
+        params["attributes"] = Jsonb(attributes)
+        with connection.cursor(row_factory=tuple_row) as cursor:
+            cursor.execute("SET LOCAL pg_trgm.word_similarity_threshold = '0.6'")
+            cursor.execute(_VISIBLE + f"""
+                SELECT snapshot_id, service_id, commit_sha, content_digest, kind, id, title, summary, required_roles
+                FROM visible WHERE attributes @> %(attributes)s AND (%(query)s = '' OR {_MATCH})
+                ORDER BY service_id, id LIMIT %(limit)s""", params)
+            hits = tuple(_hit(row, ("structured",)) for row in cursor)
+        if not hits:
+            return SearchResult("no_version")
+        scope.match(*(hit.snapshot for hit in hits))
+        return SearchResult("complete", hits)

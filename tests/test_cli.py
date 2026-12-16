@@ -89,6 +89,9 @@ def test_cli_publishes_and_queries_with_database_roles(db_dsn, role_dsn):
                         "--limit", "1", reader=READER_ENV)
         assert found["status"] == "complete"
         assert [(hit["id"], hit["snapshot"]) for hit in found["hits"]] == [(operation["id"], snapshot)]
+        filtered = run_cli(reader_dsn, "find", "--kind", "operation", "--filters",
+                           json.dumps({"effect": "read", "response_path": "items[].claimId"}), reader=READER_ENV)
+        assert [hit["id"] for hit in filtered["hits"]] == [operation["id"]]
         selected = run_cli(
             reader_dsn, "get", *operation_args, "--commit", commit,
             "--consumer", "demo-portal", "--purpose", "assist", "--user-id", "demo-reader",

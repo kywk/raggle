@@ -209,3 +209,18 @@ if resolution.status == "complete":
 Bloodhound 重播影響分析、Charlotte 重播事件定位時，請固定 service、commit 並傳
 `mode="lexical"`（CLI 用 `--mode lexical`，MCP 傳 `mode`）。讀取命中的 `sources`
 辨識字面與向量來源。若 `degraded == "lexical_only"`，請保留降級標示。
+
+## 結構化條件
+
+Bloodhound 與 Charlotte 可用 `dogstack.search.find(connection, reader, kind="operation",
+filters={"effect": "read", "response_path": "items[].claimId"})`。MCP 的 `find` 接受相同查詢參數。
+CLI 範例為 `dogstack find --kind operation --filters '{"effect":"read","response_path":"items[].claimId"}'`。
+可另傳 text 做字面篩選，service、commit 與 limit 同 search。
+
+| 實體 | filters 可用鍵（值為非空字串） |
+|---|---|
+| operation | method、effect、param_name、param_in（同一參數）、response_path |
+| feature | kind（對應 feature_kind）、url_template |
+| schema_field | operation_id、direction、path、type |
+| symbol | symbol |
+| error_code | code |

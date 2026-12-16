@@ -106,6 +106,16 @@ def _server(
         )
 
     @server.tool(annotations=readonly)
+    async def find(
+        ctx: Context, kind: str, filters: dict[str, str], text: str | None = None,
+        service: str | None = None, commit: str | None = None, limit: int = 20,
+    ) -> dict[str, Any]:
+        """Filter visible entities. Operations allow method, effect, param_name, param_in, response_path."""
+        return await execute(
+            ctx, retrieval.find, kind=kind, filters=filters, text=text, service=service, commit=commit, limit=limit,
+        )
+
+    @server.tool(annotations=readonly)
     async def get(
         ctx: Context, service: str, kind: str, entity_id: str | None = None,
         commit: str | None = None, symbol: str | None = None,

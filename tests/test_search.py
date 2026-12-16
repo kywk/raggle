@@ -7,7 +7,7 @@ import pytest
 
 from dogstack.access import ReaderIdentity, authorized_read
 from dogstack.embeddings import FakeProvider, configured_provider, embed_snapshot
-from dogstack.search import SearchResult, search
+from dogstack.search import SearchResult, find, search
 from dogstack.snapshot import read_json
 from dogstack.store import import_snapshot, promote_snapshot
 
@@ -222,3 +222,23 @@ def test_dr_a14_fallback_and_vector_visibility(db_dsn, search_data):
     with authorized_read(connection, READER, "search"):
         assert connection.execute("SELECT count(*) FROM entity_embedding WHERE snapshot_id = %s",
                                   (refs[REVIEW].snapshot_id,)).fetchone() == (0,)
+
+
+def test_dr_a16_find_visible_read_operations_by_response_path(search_data):
+    connection, refs = search_data
+
+    def operations(**filters):
+        return find(connection, READER, kind="operation", filters=filters).hits
+
+    hits = operations(effect="read", response_path="items[].claimId")
+    assert [(h.snapshot, h.title) for h in hits] == [(refs[API], "查詢案件清單")]
+    assert operations(method="POST", param_name="limit", param_in="query") == hits
+    assert not operations(param_name="limit", param_in="body")
+    assert not operations(effect="write", response_path="items[].claimId")
+    assert not operations(response_path="caseState")
+    assert not operations(response_path="$.items[*].claimId")
+    assert find(connection, READER, kind="feature", filters={"kind": "navigate"},
+                text="搬家", commit=refs[WEB].commit).hits[0].title == "變更通訊地址"
+    for bad in ({"jsonpath": "$"}, {"audiences": "staff"}, {"method": {"$ne": "GET"}}, {"code": "x"}):
+        with pytest.raises(ValueError):
+            operations(**bad)
