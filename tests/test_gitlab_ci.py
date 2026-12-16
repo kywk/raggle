@@ -4,8 +4,10 @@ import json
 import os
 import subprocess
 import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from textwrap import dedent
+from threading import Thread
 
 import psycopg
 
@@ -22,7 +24,7 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
         admin.execute("INSERT INTO dataset VALUES ('demo-ci', 'demo-owner')")
         admin.execute("INSERT INTO service VALUES (%s, 'demo-ci', %s)", (fixture["service"], role))
 
-    def run(source, commit):
+    def run(source, commit, **settings):
         env = {
             "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}",
             "DOGSTACK_DSN": ci_dsn,
@@ -31,10 +33,14 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
             "CI_PROJECT_DIR": str(SERVICE),
             "CI_PIPELINE_SOURCE": source,
             "CI_COMMIT_SHA": commit,
+            **settings,
         }
         job = subprocess.run(["sh", "-c", script], env=env, cwd=SERVICE,
                              capture_output=True, text=True, timeout=60)
-        assert job.returncode == 0, job.stderr
+        if source == "push" and not settings:
+            assert job.returncode != 0 and "DOGSTACK_EMBED_BASE_URL" in job.stderr
+        else:
+            assert job.returncode == 0, job.stderr
         results = [json.loads(line) for line in job.stdout.splitlines()]
         ref = results[0]["snapshot"]
         assert (ref["service"], ref["commit"]) == (fixture["service"], commit)
@@ -45,16 +51,38 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
                 (ref["snapshot_id"], ref["snapshot_id"]),
             ).fetchone()
         print(f"{source} {commit[:8]} released={released} vectors={vectors}")
-        if source == "merge_request_event":
+        if not settings:
             assert len(results) == 1 and not released and vectors == 0
         else:
             imported, promoted, embedded = results
             assert released and promoted == imported
-            assert embedded["model"] == "fake"
+            assert embedded["model"] == settings.get("DOGSTACK_EMBED_MODEL", "fake")
+            print(f"model={embedded['model']}")
             assert vectors == len(fixture["entities"]) > 0
             assert embedded["computed"] + embedded["reused"] == vectors
 
+    class Embeddings(BaseHTTPRequestHandler):
+        def do_POST(self):
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if self.path != "/v1/embeddings" or request["model"] != "demo-vector":
+                self.send_error(400)
+                return
+            rows = [{"index": i, "embedding": [1, 0]} for i, _ in enumerate(request["input"])]
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps({"data": rows}).encode())
+
     with role_dsn("dogstack_ci", register) as ci_dsn:
         run("merge_request_event", fixture["commit"])
-        run("push", "5" * 40)  # merge commit
-        run("push", fixture["commit"])  # fast-forward
+        run("push", "5" * 40)  # missing settings must leave the import unreleased
+        with HTTPServer(("127.0.0.1", 0), Embeddings) as server:
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                run("push", "5" * 40, DOGSTACK_EMBED_MODEL="demo-vector",
+                    DOGSTACK_EMBED_BASE_URL=f"http://127.0.0.1:{server.server_port}/v1",
+                    DOGSTACK_EMBED_DIMENSIONS="2")
+            finally:
+                server.shutdown()
+                thread.join()
+        run("push", fixture["commit"], DOGSTACK_EMBED_FAKE="1")  # fast-forward

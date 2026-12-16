@@ -50,4 +50,8 @@ uv run --frozen pytest -vs tests/test_gitlab_ci.py
 
 測試在 `fixtures/spring` 執行[範本](../ci/gitlab/dogstack.gitlab-ci.yml)的 shell 區塊，使用拋棄式服務 CI 角色，直接核對正式化與向量表。MR 應印出 `released=False vectors=0`，合併產生新 SHA 與快轉沿用原 SHA 兩種 push 都應為 `released=True`，向量筆數等於快照實體數。這是本機 job 重播，未執行 GitLab 排程器。
 
-服務端以固定版本 include 範本，在有 `test` 階段、已準備好 Dogstack 原始碼、CLI、Python 與擷取器依賴的 runner 執行。只將該服務的 `DOGSTACK_DSN` 提供給受信任的 pipeline，設定 `DOGSTACK_SERVICE`，Nuxt 設定的服務 ID 須一致。限定同專案 MR，預設分支禁止直接推送。合併後以實際 SHA 再匯入、正式化並執行 `embed --fake`。假向量只供確定性驗收，正式檢索模型需由 CI 外的[補算流程](../docs/guides/cli.md#匯入後補算向量)另行建立。
+服務端以固定版本 include 範本，在有 `test` 階段、已準備好 Dogstack 原始碼、CLI、Python 與擷取器依賴的 runner 執行。只將該服務的 `DOGSTACK_DSN` 提供給受信任的 pipeline，設定 `DOGSTACK_SERVICE`，Nuxt 設定的服務 ID 須一致。限定同專案 MR，預設分支禁止直接推送。合併後以實際 SHA 再匯入，確認供應方設定後執行 `promote`、`embed`。一般 CI 不執行 `analyze --enrich` 或產生 LLM 提案。
+
+預設使用 [OpenAI-compatible 供應方](../docs/guides/cli.md#匯入後補算向量)。在 CI 設定 `DOGSTACK_EMBED_BASE_URL`、`DOGSTACK_EMBED_MODEL`、`DOGSTACK_EMBED_DIMENSIONS`，需要授權時再提供 `DOGSTACK_EMBED_API_KEY`。前三項任一缺漏或為空時，push job 在正式化前明確失敗，匯入的新快照保留為預覽。若正式化後補算失敗，job 失敗，修正後可重跑同一 SHA。
+
+合成測試先確認缺少設定的 push 回傳非零且 `released=False vectors=0`，再以本機 HTTP 模擬端點重送，預期 `model=demo-vector`。快轉案例才明確設定 `DOGSTACK_EMBED_FAKE=1` 啟用 `--fake`，預期 `model=fake`。正式部署請勿啟用此測試選項。

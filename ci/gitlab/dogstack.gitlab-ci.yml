@@ -2,6 +2,9 @@
 # containing the Dogstack source checkout, CLI and reference extractor dependencies.
 # Bind DOGSTACK_DSN to this service's CI login. Set DOGSTACK_SERVICE to its ID
 # (also in the Nuxt config). Protect the default branch against direct pushes.
+# Push jobs require OpenAI-compatible embedding settings (DOGSTACK_EMBED_API_KEY
+# optional) and fail before promotion if required variables are missing.
+# DOGSTACK_EMBED_FAKE=1 is for synthetic tests only. Never run analyze --enrich.
 dogstack-snapshot:
   stage: test
   rules:
@@ -25,6 +28,14 @@ dogstack-snapshot:
           printf '%s\n' "$result"
           printf '%s\n' "$result" | python -I -c 'import json, sys; sys.exit(json.load(sys.stdin)["status"] != "complete")'
         }
+        set -- embed
+        if [ "${DOGSTACK_EMBED_FAKE:-0}" = 1 ]; then
+          set -- embed --fake
+        else
+          : "${DOGSTACK_EMBED_BASE_URL:?missing embedding endpoint}"
+          : "${DOGSTACK_EMBED_MODEL:?missing embedding model}"
+          : "${DOGSTACK_EMBED_DIMENSIONS:?missing embedding dimensions}"
+        fi
         require_complete promote
-        require_complete embed --fake
+        require_complete "$@"
       fi
