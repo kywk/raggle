@@ -42,7 +42,7 @@ INSERT INTO dataset_reader (dataset_id, consumer_id, purpose) VALUES
 
 本例授權 Bloodhound 跨兩個資料集追蹤欄位，Charlotte 只讀 `demo-diagnosis`。各產品的整合測試應依案例所需登記資料集與用途。使用服務自己的 CI 登入角色驗證、匯入及正式化快照。`import_snapshot` 內建格式與參照驗證，兩個消費系統的 CLI 驗收使用 DR-08 的命令。[快照格式與驗證](snapshots.md)
 
-先套用 Flyway migration 至 `V6__graph_version_selection.sql`，再更新伺服器與 client library。設定下列範例所用的三個 CI 連線環境變數，對應前述 `demo_api_ci`、`demo_web_ci`、`demo_review_ci`。Charlotte 的合成部署紀錄以 `demo-claims-review` 示範並存、待正式化與回滾。部署流程有發布標籤時，傳入 `record_deployment(release=...)`。
+先在具備 pgvector ≥ 0.8 的叢集套用 [Flyway migrations](../../db/migrations/) 至最新版本，再更新伺服器與 client library。設定下列範例所用的三個 CI 連線環境變數，對應前述 `demo_api_ci`、`demo_web_ci`、`demo_review_ci`。Charlotte 的合成部署紀錄以 `demo-claims-review` 示範並存、待正式化與回滾。部署流程有發布標籤時，傳入 `record_deployment(release=...)`。
 
 ```python
 from datetime import UTC, datetime
@@ -209,6 +209,26 @@ if resolution.status == "complete":
 Bloodhound 重播影響分析、Charlotte 重播事件定位時，請固定 service、commit 並傳
 `mode="lexical"`（CLI 用 `--mode lexical`，MCP 傳 `mode`）。讀取命中的 `sources`
 辨識字面與向量來源。若 `degraded == "lexical_only"`，請保留降級標示。
+
+沿用前面 BH-12 的 `operation` 或 CH-12 的 `resolution`，在各自的連線及授權下重播。Bloodhound 固定報告中的操作版本，跨服務走訪另傳 `versions`。Charlotte 只在事發版本唯一且就緒後搜尋，保留原本的錯誤碼與符號精確定位流程。
+
+```python
+from dogstack.search import search
+
+# Bloodhound
+if operation.status == "complete":
+    hits = search(connection, reader, text="理賠", kind="operation",
+                  service=operation.snapshot.service, commit=operation.snapshot.commit,
+                  mode="lexical")
+
+# Charlotte
+if resolution.status == "complete":
+    ref = resolution.candidates[0].snapshot
+    hits = search(connection, reader, text="讀取理賠審核摘要", kind="operation",
+                  service=ref.service, commit=ref.commit, mode="lexical")
+```
+
+切換前先比對相同讀者與版本下的字面結果，再依[合成重播](search.md#合成重播)檢查混合排名、供應方離線及跨受眾隔離。
 
 ## 結構化條件
 

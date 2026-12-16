@@ -40,6 +40,15 @@ uv run --locked dogstack get --service demo-claims-api --kind operation \
   --id 'demo-claims-api:POST /demo/claims/search'
 ```
 
+`search` 預設為 `--mode hybrid`，也可選 `semantic`。檢查 `hits[].sources` 與頂層 `degraded`。需重播時固定服務與 commit，指定 `lexical`。已知回應欄位時可用 `find`，以 JSON 物件傳入[白名單條件](consumer-migration.md#結構化條件)。
+
+```sh
+uv run --locked dogstack search 理賠 --mode lexical --kind operation \
+  --service demo-claims-api --commit 2222222222222222222222222222222222222222
+uv run --locked dogstack find --service demo-claims-api --kind operation \
+  --filters '{"effect":"read","response_path":"items[].claimId"}'
+```
+
 Bloodhound 可用 `get` 取得操作及證據，再走訪使用這項操作的功能與呼叫端。追蹤欄位時加上 `--field-path`，並讀取 `paths[].stop_reason` 及 `coverage_gaps`。[Bloodhound 的 client library 改寫方式](store.md#bloodhound)
 
 ```sh
@@ -62,6 +71,21 @@ Charlotte 可用 `resolve-deployment` 解析事發版本。每筆候選帶有部
 uv run --locked dogstack resolve-deployment --environment demo-stage \
   --service demo-claims-api --at 2025-01-01T08:00:00+08:00
 ```
+
+## 追蹤呼叫與參數供給
+
+DR-A17 使用三層服務的上游識別與完整版本對照，沿入向 `call`、`uses` 反查。DR-A18 使用測試建立的合成欄位 `search-id`，沿出向 `supplies` 查目標操作。兩組資料由各自的[情境測試](search.md#合成重播)建立，單獨匯入前述 API 快照不含這些關聯。
+
+```sh
+uv run --locked dogstack graph --service "$UPSTREAM_SERVICE" --kind operation \
+  --id "$UPSTREAM_ID" --versions "$VERSIONS_JSON" --direction incoming \
+  --relation-kind call --relation-kind uses --max-depth 8
+uv run --locked dogstack graph --service demo-claims-api --kind schema_field \
+  --id search-id --direction outgoing --relation-kind supplies
+uv run --locked dogstack export-catalog
+```
+
+每跳查看 `paths[].relations[]` 的 `source.snapshot`、`target.snapshot` 和 `evidence`。供給證據的 `method` 可為 `declared` 或 `inferred`。以同一消費系統匯出目錄包，確認只有宣告或已確認的供給可用於 `user_select:`。
 
 ## 匯入後補算向量
 
