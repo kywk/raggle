@@ -98,11 +98,21 @@ def _server(
     @server.tool(annotations=readonly)
     async def search(
         ctx: Context, text: str, kind: str | None = None, service: str | None = None,
-        commit: str | None = None, limit: int = 20,
+        commit: str | None = None, limit: int = 20, mode: str = "hybrid",
     ) -> dict[str, Any]:
         """Find visible entities by text. Omit commit to search current formal snapshots."""
         return await execute(
-            ctx, retrieval.search, text=text, kind=kind, service=service, commit=commit, limit=limit,
+            ctx, retrieval.search, text=text, kind=kind, service=service, commit=commit, limit=limit, mode=mode,
+        )
+
+    @server.tool(annotations=readonly)
+    async def find(
+        ctx: Context, kind: str, filters: dict[str, str], text: str | None = None,
+        service: str | None = None, commit: str | None = None, limit: int = 20,
+    ) -> dict[str, Any]:
+        """Filter visible entities. Operations allow method, effect, param_name, param_in, response_path."""
+        return await execute(
+            ctx, retrieval.find, kind=kind, filters=filters, text=text, service=service, commit=commit, limit=limit,
         )
 
     @server.tool(annotations=readonly)

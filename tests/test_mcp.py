@@ -106,13 +106,15 @@ def test_mcp_transports_map_tools_and_audit_denied_grants(db_dsn, role_dsn):
             assert ready.status_code == 202
             tools = post("tools/list", {}).json()["result"]["tools"]
             assert {tool["name"] for tool in tools} == {
-                "search", "get", "graph", "resolve_deployment", "export_catalog",
+                "search", "find", "get", "graph", "resolve_deployment", "export_catalog",
             }
             assert all(tool["inputSchema"]["type"] == "object" for tool in tools)
 
             args = {"text": "查詢案件清單", "service": service, "kind": "operation", "limit": 1}
             operation = {"service": service, "kind": "operation", "entity_id": api["entities"][0]["id"]}
             assert result("search", args)["hits"][0]["id"] == operation["entity_id"]
+            filtered = result("find", args | {"filters": {"effect": "read", "response_path": "items[].claimId"}})
+            assert filtered["hits"][0]["id"] == operation["entity_id"]
             assert result("get", operation | {"commit": commit})["entities"][0]["evidence"][0]["line"] == 12
             path = result("graph", operation | {"relation_kinds": ["uses"], "direction": "incoming", "max_depth": 0})
             assert path["roots"][0]["id"] == operation["entity_id"]

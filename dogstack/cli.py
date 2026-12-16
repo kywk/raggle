@@ -14,9 +14,10 @@ from psycopg import connect
 from dogstack.access import ReaderIdentity
 from dogstack.catalog import export_catalog
 from dogstack.deployment import resolve_deployment
+from dogstack.embeddings import FakeProvider, configured_provider, embed_snapshot
 from dogstack.graph import graph
 from dogstack.read import get
-from dogstack.search import search
+from dogstack.search import find, search
 from dogstack.snapshot import read_json
 from dogstack.store import import_snapshot, promote_snapshot
 
@@ -62,10 +63,24 @@ def _reader(args: argparse.Namespace) -> ReaderIdentity:
     )
 
 
+def _embed(connection, args):
+    provider = FakeProvider() if args.fake else configured_provider()
+    if provider is None:
+        raise ValueError("configure DOGSTACK_EMBED_BASE_URL, MODEL and DIMENSIONS or use --fake")
+    return embed_snapshot(connection, args.service, args.commit, provider, args.batch_size)
+
+
 def _search(connection, args):
     return search(
         connection, _reader(args), text=args.text, kind=args.kind, service=args.service,
-        commit=args.commit, limit=args.limit,
+        commit=args.commit, limit=args.limit, mode=args.mode,
+    )
+
+
+def _find(connection, args):
+    return find(
+        connection, _reader(args), kind=args.kind, filters=args.filters, text=args.text,
+        service=args.service, commit=args.commit, limit=args.limit,
     )
 
 
@@ -117,7 +132,17 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--service")
     command.add_argument("--commit")
     command.add_argument("--limit", type=int, default=20)
+    command.add_argument("--mode", choices=("hybrid", "semantic", "lexical"), default="hybrid")
     command.set_defaults(run=_search)
+
+    command = commands.add_parser("find", parents=[reader], help="Filter visible entities by attributes")
+    command.add_argument("--kind", required=True)
+    command.add_argument("--filters", required=True, type=json.loads, help="JSON object of allowed attributes")
+    command.add_argument("--text")
+    command.add_argument("--service")
+    command.add_argument("--commit")
+    command.add_argument("--limit", type=int, default=20)
+    command.set_defaults(run=_find)
 
     command = commands.add_parser("get", parents=[reader], help="Look up an entity with its evidence")
     command.add_argument("--service", required=True)
@@ -148,6 +173,13 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--instance")
     command.add_argument("--artifact")
     command.set_defaults(run=_resolve_deployment)
+
+    command = commands.add_parser("embed", help="Embed one imported snapshot as its service CI role")
+    command.add_argument("--service", required=True)
+    command.add_argument("--commit", required=True)
+    command.add_argument("--batch-size", type=int, default=64)
+    command.add_argument("--fake", action="store_true", help="Use deterministic test vectors")
+    command.set_defaults(run=_embed)
 
     command = commands.add_parser("import", help="Import a preview snapshot as its service CI role")
     command.add_argument("snapshot", type=Path)

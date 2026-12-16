@@ -202,3 +202,25 @@ if resolution.status == "complete":
 - `no_dependency` 表示起點可讀，查詢涵蓋的範圍沒有已知缺口，也沒有匹配的關聯。`partial_coverage` 表示有涵蓋缺口或路徑因深度上限中止，仍可交付已查到的證據並註明限制。
 - 先用兩套合成 Project／Workspace 和各自的資料庫登入角色各做一次成功查詢，再交換另一套身分，確認跨租戶綁定會被拒絕。另以 Charlotte 查詢未授權的 `demo-impact` 實體，與不存在的服務或實體逐欄比對回應。共用資料集以明列的用途授權，亦須測試相同身分改用未授權的用途。
 - 以資料集管理者撤銷某筆 `dataset_reader`，使用相同讀者、連線及已保存的 commit 或證據參照重查，確認下一次查詢即回 `no_version`。產品可以保存查詢條件與參照，交付或重用證據前要經相同查詢重新授權。另以過期的 Corgi 授權重播，預期轉接層拒絕工具呼叫。
+
+## Bloodhound 與 Charlotte 的檢索模式
+
+兩者呼叫 `dogstack.search.search` 預設改用 `mode="hybrid"`，共用 [embed 設定](cli.md#匯入後補算向量)。
+Bloodhound 重播影響分析、Charlotte 重播事件定位時，請固定 service、commit 並傳
+`mode="lexical"`（CLI 用 `--mode lexical`，MCP 傳 `mode`）。讀取命中的 `sources`
+辨識字面與向量來源。若 `degraded == "lexical_only"`，請保留降級標示。
+
+## 結構化條件
+
+Bloodhound 與 Charlotte 可用 `dogstack.search.find(connection, reader, kind="operation",
+filters={"effect": "read", "response_path": "items[].claimId"})`。MCP 的 `find` 接受相同查詢參數。
+CLI 範例為 `dogstack find --kind operation --filters '{"effect":"read","response_path":"items[].claimId"}'`。
+可另傳 text 做字面篩選，service、commit 與 limit 同 search。
+
+| 實體 | filters 可用鍵（值為非空字串） |
+|---|---|
+| operation | method、effect、param_name、param_in（同一參數）、response_path |
+| feature | kind（對應 feature_kind）、url_template |
+| schema_field | operation_id、direction、path、type |
+| symbol | symbol |
+| error_code | code |

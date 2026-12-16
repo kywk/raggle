@@ -73,6 +73,10 @@ def test_cli_publishes_and_queries_with_database_roles(db_dsn, role_dsn):
         snapshot = imported["snapshot"]
         assert (snapshot["service"], snapshot["commit"]) == (service, commit)
         assert run_cli(ci_dsn, "import", str(API)) == imported
+        embed = ("embed", "--fake", "--batch-size", "2", "--service")
+        assert run_cli(ci_dsn, *embed, web_ref.service, "--commit", web_ref.commit)["status"] == "no_version"
+        assert run_cli(ci_dsn, *embed, service, "--commit", commit)["computed"] == len(api["entities"])
+        assert run_cli(ci_dsn, *embed, service, "--commit", commit)["computed"] == 0
         assert run_cli(ci_dsn, "promote", "--service", service, "--commit", commit) == imported
         assert run_cli(ci_dsn, "promote", "--service", web_ref.service, "--commit", web_ref.commit) == {
             "status": "no_version", "snapshot": None,
@@ -85,6 +89,9 @@ def test_cli_publishes_and_queries_with_database_roles(db_dsn, role_dsn):
                         "--limit", "1", reader=READER_ENV)
         assert found["status"] == "complete"
         assert [(hit["id"], hit["snapshot"]) for hit in found["hits"]] == [(operation["id"], snapshot)]
+        filtered = run_cli(reader_dsn, "find", "--kind", "operation", "--filters",
+                           json.dumps({"effect": "read", "response_path": "items[].claimId"}), reader=READER_ENV)
+        assert [hit["id"] for hit in filtered["hits"]] == [operation["id"]]
         selected = run_cli(
             reader_dsn, "get", *operation_args, "--commit", commit,
             "--consumer", "demo-portal", "--purpose", "assist", "--user-id", "demo-reader",
