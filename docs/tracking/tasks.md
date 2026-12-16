@@ -31,6 +31,7 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 ## 第二階段：多樣態查詢與呼叫鏈（[ADR 0003](../adr/0003-multimodal-retrieval-on-postgresql.md)）
 
 > 進度（2026-12-16）：DR-16、DR-17、DR-18、DR-20、DR-22、DR-23 完成並合併（全套 52 passed）；DR-A13 真實模型（bge-m3）離線報告待補。
+> 進度（2026-12-16 Wave 2）：DR-19、DR-21、DR-24 完成並合併（全套 55 passed，含 DR-A17、DR-A21）；DR-25、DR-26 待 CodeGraph 授權與 CI 可安裝性確認。
 
 | 任務 | 內容 | 前置 | 完成條件 |
 |---|---|---|---|
