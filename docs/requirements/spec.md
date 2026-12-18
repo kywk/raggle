@@ -331,3 +331,4 @@ GraphQL 不在本版提供；若日後需要，只能以建立在 client library
 - 目錄包的 `cards[].template` 詞彙與 `llm_visible` 審核流程屬於消費系統；本規格只規定欄位存在與預設值。
 - Bloodhound 與 Charlotte 的 adapter 改寫列入同一實作計畫，不留破損狀態（ADR 0001 Consequences）。
 - Corgi 目前只有「提交後輪詢」；MCP Streamable HTTP 是 Corgi 已支援的工具傳輸方式。
+- 智能客服以同一消費系統依用途分開授權：`assistant.catalog`（匯出目錄包）與 `assistant.planning`（agent 查詢規劃）；兩者的受眾上限相同，不得為了方便放寬。設定見[存取設定](../guides/store.md#智能客服讀者cp-assistant)。
