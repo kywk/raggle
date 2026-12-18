@@ -33,3 +33,17 @@ CLI 提供同一份 JSON。將消費系統登入連線設為 `DOGSTACK_DSN`，�
 dogstack export-catalog --consumer demo-portal --purpose assist \
   --user-id demo-user --project demo-project --workspace demo-workspace
 ```
+
+## 智能客服讀者（cp-assistant）
+
+保戶智能客服（本機實驗 cowyao）以消費系統 `cp-assistant` 讀取，受眾上限只有 `policyholder`。同一個消費系統依用途分開授權，`dataset_reader` 逐一登記：
+
+| 用途 | 使用者 | 說明 |
+|---|---|---|
+| `assistant.catalog` | `export-catalog` | 匯出目錄包 |
+| `assistant.planning` | agent 的 `search`、`find`、參數供給查詢 | 規劃查詢步驟，只讀知識，不含業務資料值 |
+
+- 兩種用途各自需要一筆 `dataset_reader`；缺少者依第 2 層一律回 `no_version`。授權寫入由部署端管理者執行，不放寬受眾或資料集讀者。
+- 本機部署使用唯讀登入角色 `cowyao_reader`，連線字串放在 0600 私有檔，由宿主注入 agent 子程序。
+- 混合檢索需要的 `DOGSTACK_EMBED_*` 與補算端一致（本機為 Ollama `bge-m3`，1024 維）。
+- 本機資料庫、角色與授權狀態屬私有部署，不放進本 repo；整體交接見 CP 後端 `docs/cowyao/handoff.md`。

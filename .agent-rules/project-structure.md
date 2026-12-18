@@ -13,9 +13,6 @@
 │   ├── architecture/  # 架構與介面
 │   ├── guides/  # 操作指南
 │   ├── requirements/  # 需求規格
-│   ├── research/  # 研究資料
-│   └── tracking/  # 工作追蹤
-│       ├── devlog/  # 開發驗證紀錄
-│       └── handoff/  # 狀態與交接
+│   └── tracking/  # 任務表與實作計畫
 └── AGENTS.md  # 主規範與細則索引
 ```
