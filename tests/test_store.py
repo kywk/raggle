@@ -3,8 +3,8 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from dogstack.snapshot import read_json
-from dogstack.store import SnapshotConflict, import_snapshot, promote_snapshot, select_snapshot
+from raggle.snapshot import read_json
+from raggle.store import SnapshotConflict, import_snapshot, promote_snapshot, select_snapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 

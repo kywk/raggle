@@ -1,8 +1,7 @@
-"""Command-line adapter for the Dogstack client library."""
+"""Command-line adapter for the Raggle client library."""
 
 import argparse
 import json
-import os
 import sys
 from dataclasses import asdict
 from datetime import datetime
@@ -11,16 +10,17 @@ from pathlib import Path
 import psycopg
 from psycopg import connect
 
-from dogstack.access import ReaderIdentity
-from dogstack.analyze import analyze
-from dogstack.catalog import export_catalog
-from dogstack.deployment import resolve_deployment
-from dogstack.embeddings import FakeProvider, configured_provider, embed_snapshot
-from dogstack.graph import graph
-from dogstack.read import get
-from dogstack.search import find, search
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.access import ReaderIdentity
+from raggle.analyze import analyze
+from raggle.catalog import export_catalog
+from raggle.deployment import resolve_deployment
+from raggle.embeddings import FakeProvider, configured_provider, embed_snapshot
+from raggle.graph import graph
+from raggle.read import get
+from raggle.search import find, search
+from raggle.settings import setting
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 
 def _timestamp(value: str) -> datetime:
@@ -46,13 +46,13 @@ def _versions(value: str) -> dict | list:
 def _reader_options() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(add_help=False)
     for flag in ("consumer", "purpose", "user-id", "project", "workspace"):
-        env = f"DOGSTACK_{flag.upper().replace('-', '_')}"
-        default = os.environ.get(env) or None
-        parser.add_argument(f"--{flag}", default=default, required=default is None, help=f"Defaults to {env}")
-    parser.add_argument("--task-id", default=os.environ.get("DOGSTACK_TASK_ID"), help="Defaults to DOGSTACK_TASK_ID")
+        name = flag.upper().replace("-", "_")
+        default = setting(name) or None
+        parser.add_argument(f"--{flag}", default=default, required=default is None, help=f"Defaults to RAGGLE_{name}")
+    parser.add_argument("--task-id", default=setting("TASK_ID"), help="Defaults to RAGGLE_TASK_ID")
     parser.add_argument(
-        "--expires-at", type=_timestamp, default=os.environ.get("DOGSTACK_EXPIRES_AT") or None,
-        help="ISO 8601 with timezone. Defaults to DOGSTACK_EXPIRES_AT",
+        "--expires-at", type=_timestamp, default=setting("EXPIRES_AT") or None,
+        help="ISO 8601 with timezone. Defaults to RAGGLE_EXPIRES_AT",
     )
     return parser
 
@@ -67,7 +67,7 @@ def _reader(args: argparse.Namespace) -> ReaderIdentity:
 def _embed(connection, args):
     provider = FakeProvider() if args.fake else configured_provider()
     if provider is None:
-        raise ValueError("configure DOGSTACK_EMBED_BASE_URL, MODEL and DIMENSIONS or use --fake")
+        raise ValueError("configure RAGGLE_EMBED_BASE_URL, MODEL and DIMENSIONS or use --fake")
     return embed_snapshot(connection, args.service, args.commit, provider, args.batch_size)
 
 
@@ -122,8 +122,8 @@ def _export_catalog(connection, args):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="dogstack", description="Query and publish Dogstack knowledge")
-    parser.add_argument("--dsn", default=os.environ.get("DOGSTACK_DSN"), help="Defaults to DOGSTACK_DSN")
+    parser = argparse.ArgumentParser(prog="raggle", description="Query and publish Raggle knowledge")
+    parser.add_argument("--dsn", default=setting("DSN"), help="Defaults to RAGGLE_DSN")
     commands = parser.add_subparsers(dest="command", required=True)
     command = commands.add_parser("analyze", help="Extract and validate a checkout without a database")
     command.add_argument("--root", type=Path, default=Path.cwd())
@@ -210,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command != "analyze" and not args.dsn:
-        parser.error("set DOGSTACK_DSN or provide --dsn")
+        parser.error("set RAGGLE_DSN or provide --dsn")
 
     try:
         if args.command == "analyze":

@@ -3,7 +3,7 @@
 以消費系統自己的資料庫角色建立閒置連線，並從已驗證的呼叫身分建立 `ReaderIdentity`。每次 `search` 會重驗消費系統綁定、資料集與用途授權、受眾，並由 PostgreSQL RLS 複查。稽核紀錄包含此呼叫回傳的快照。[角色與身分設定](store.md)
 
 ```python
-from dogstack.search import search
+from raggle.search import search
 
 result = search(
     connection,
@@ -30,7 +30,7 @@ result = search(
 ## 依回應欄位找操作
 
 ```python
-from dogstack.search import find
+from raggle.search import find
 
 result = find(
     connection, reader, service="demo-claims-api", kind="operation",
@@ -60,4 +60,4 @@ uv run --locked pytest -v tests/test_graph.py::test_dr_a18_supplies
 | DR-A18 | 從欄位查出宣告及推斷兩條供給邊，確認前後比對目錄包。詳見 [CLI 走訪](cli.md#追蹤呼叫與參數供給)。 |
 
 DR-A13 預設使用假供應方，只驗證契約。真實模型品質另在離線環境設定 [embed 環境變數](cli.md#匯入後補算向量)，執行
-`DOGSTACK_EVAL_REAL=1 uv run --locked pytest -vs tests/test_search.py -k dr_a13`，記錄模型版本與上述三組成績。
+`RAGGLE_EVAL_REAL=1 uv run --locked pytest -vs tests/test_search.py -k dr_a13`，記錄模型版本與上述三組成績。

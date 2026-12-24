@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from dogstack.metadata import apply_metadata
+from raggle.metadata import apply_metadata
 
 EXTRACTORS = Path(__file__).resolve().parents[1] / "extractors"
 

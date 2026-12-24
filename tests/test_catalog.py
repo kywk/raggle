@@ -6,11 +6,11 @@ from pathlib import Path
 
 import psycopg
 
-from dogstack import cli
-from dogstack.access import ReaderIdentity
-from dogstack.catalog import export_catalog
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle import cli
+from raggle.access import ReaderIdentity
+from raggle.catalog import export_catalog
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 READER = ReaderIdentity("demo-portal", "assist", "demo-user", "demo-project", "demo-workspace")
@@ -115,7 +115,7 @@ def test_catalog_dr_a7(db_dsn, role_connection, monkeypatch, capsys):
         assert restricted["operations"][0]["detail_feature_id"] is None
         assert restricted["source_snapshots"] == bundle["source_snapshots"][:1]
 
-        monkeypatch.setenv("DOGSTACK_DSN", db_dsn)
+        monkeypatch.setenv("RAGGLE_DSN", db_dsn)
         monkeypatch.setattr(cli, "connect", lambda _: connection)
         assert cli.main([
             "export-catalog", "--consumer", READER.consumer, "--purpose", READER.purpose,

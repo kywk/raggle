@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Dogstack snapshot v3",
+  "title": "Raggle snapshot v3",
   "type": "object",
   "required": [
     "schema_version", "service", "repo", "commit", "extractor", "config_digest",

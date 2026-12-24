@@ -8,9 +8,9 @@ from tempfile import NamedTemporaryFile
 
 from jsonschema import Draft202012Validator
 
-from dogstack.snapshot import read_json, validate_snapshot
+from raggle.snapshot import read_json, validate_snapshot
 
-_SCHEMA = Draft202012Validator(json.loads(files("dogstack").joinpath("metadata.schema.json").read_text()))
+_SCHEMA = Draft202012Validator(json.loads(files("raggle").joinpath("metadata.schema.json").read_text()))
 _PRIORITY = {"ai_proposed": 0, "extracted": 1, "reviewed": 2, "declared": 3}
 
 

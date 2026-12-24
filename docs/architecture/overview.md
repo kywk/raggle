@@ -1,11 +1,11 @@
-# Dogstack 架構：知識如何從服務建置走到消費系統
+# Raggle 架構：知識如何從服務建置走到消費系統
 
 需求見[規格](../requirements/spec.md)，決策見 [ADR 0001](../adr/0001-rebuild-on-postgresql-entity-relation-model.md)、[ADR 0002](../adr/0002-five-layer-access-control-with-audience.md)、[ADR 0003](../adr/0003-multimodal-retrieval-on-postgresql.md)、[ADR 0004](../adr/0004-analysis-pipeline-deterministic-first-ai-overlay.md)，用語見 [GLOSSARY](../../GLOSSARY.md)。
 
 ```mermaid
 flowchart LR
     subgraph 服務 repo
-      SRC[程式碼與設定] --> AN[dogstack analyze<br/>框架擷取器＋呼叫圖供應者]
+      SRC[程式碼與設定] --> AN[raggle analyze<br/>框架擷取器＋呼叫圖供應者]
       OVL[.dogstack/metadata.yaml<br/>MR 審核的覆蓋檔] --> AN
       AN --> EX[快照 JSON]
       ENR[analyze --enrich<br/>AI 提案] -.->|寫入提案| OVL
@@ -14,7 +14,7 @@ flowchart LR
     VAL -->|CI 寫入身分<br/>只寫自己的資料集| IMP[匯入器<br/>單一交易發布]
     CD[部署與回滾事件] --> IMP
     IMP --> PG[(PostgreSQL<br/>實體＋關聯<br/>pg_trgm / pgvector / JSONB<br/>RLS)]
-    EMB[向量補算器<br/>dogstack embed] -->|OpenAI-compatible /embeddings| PG
+    EMB[向量補算器<br/>raggle embed] -->|OpenAI-compatible /embeddings| PG
     PG --> LIB[client library<br/>唯一查詢實作]
     LIB --> CLI[CLI<br/>人與 CI]
     LIB --> MCP[MCP<br/>Streamable HTTP / stdio]
@@ -76,10 +76,10 @@ flowchart LR
 
 ## 擷取器外部化
 
-Dogstack 核心只依賴 Python 與 PostgreSQL。參考擷取器（Nuxt、Spring）放在本 repo 的擷取器目錄，使用各自的執行環境，只用合成 fixtures 測試；各服務的真實設定（路徑前綴對照、讀寫覆寫清單）留在該服務 repo，產物留在 `local/` 或由 CI 直接上傳。
+Raggle 核心只依賴 Python 與 PostgreSQL。參考擷取器（Nuxt、Spring）放在本 repo 的擷取器目錄，使用各自的執行環境，只用合成 fixtures 測試；各服務的真實設定（路徑前綴對照、讀寫覆寫清單）留在該服務 repo，產物留在 `local/` 或由 CI 直接上傳。
 
 ## 與 Corgi 的關係
 
-- 需要即時檢索的 agent：Corgi 以工具綁定接 Dogstack MCP（Streamable HTTP），每次呼叫帶單次授權 metadata。
-- 面向終端使用者的低延遲產品：不在執行期查 Dogstack，改用目錄包。
-- Corgi 只授權工具呼叫；知識可見範圍永遠由 Dogstack 的五層控管決定。
+- 需要即時檢索的 agent：Corgi 以工具綁定接 Raggle MCP（Streamable HTTP），每次呼叫帶單次授權 metadata。
+- 面向終端使用者的低延遲產品：不在執行期查 Raggle，改用目錄包。
+- Corgi 只授權工具呼叫；知識可見範圍永遠由 Raggle 的五層控管決定。

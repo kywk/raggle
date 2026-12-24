@@ -6,11 +6,11 @@ import psycopg
 import pytest
 from psycopg.errors import InsufficientPrivilege
 
-from dogstack.access import ReaderIdentity
-from dogstack.deployment import end_deployment, record_deployment, resolve_deployment
-from dogstack.read import EntitySelection, read_entity, select_catalog_source
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.access import ReaderIdentity
+from raggle.deployment import end_deployment, record_deployment, resolve_deployment
+from raggle.read import EntitySelection, read_entity, select_catalog_source
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 POLICYHOLDER = ReaderIdentity(
@@ -209,10 +209,10 @@ def test_dr_a20_review_gate(db_dsn, role_connection, tmp_path, capsys):
     import json
     import shutil
 
-    from dogstack import cli
-    from dogstack.analyze import analyze
-    from dogstack.catalog import export_catalog
-    from dogstack.read import get
+    from raggle import cli
+    from raggle.analyze import analyze
+    from raggle.catalog import export_catalog
+    from raggle.read import get
 
     shutil.copytree(FIXTURES / "spring", tmp_path, dirs_exist_ok=True)
     service = "demo-widgets"

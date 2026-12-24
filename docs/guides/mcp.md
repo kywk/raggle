@@ -1,22 +1,22 @@
-# Dogstack MCP
+# Raggle MCP
 
-每個伺服器實例使用一組 `DOGSTACK_DSN`、`DOGSTACK_CONSUMER` 和 `DOGSTACK_PURPOSE`。連線使用該消費系統的資料庫登入角色。用途須與 `dataset_reader.purpose` 一致。[資料庫角色設定](store.md#配置資料庫角色)
+每個伺服器實例使用一組 `RAGGLE_DSN`、`RAGGLE_CONSUMER` 和 `RAGGLE_PURPOSE`。連線使用該消費系統的資料庫登入角色。用途須與 `dataset_reader.purpose` 一致。[資料庫角色設定](store.md#配置資料庫角色)
 
 ## Streamable HTTP
 
-部署端設定專用 `DOGSTACK_MCP_BEARER`，並將同一密鑰配置為 Corgi Project 的 `mcp.token_env` 所指向的環境變數。啟動 `/mcp`，遠端連線由 HTTPS 反向代理接入。代理若保留對外 Host，使用 `--allow-host` 加入該 Host 值，必要時含連接埠。
+部署端設定專用 `RAGGLE_MCP_BEARER`，並將同一密鑰配置為 Corgi Project 的 `mcp.token_env` 所指向的環境變數。啟動 `/mcp`，遠端連線由 HTTPS 反向代理接入。代理若保留對外 Host，使用 `--allow-host` 加入該 Host 值，必要時含連接埠。
 
 ```sh
-uv run --locked dogstack-mcp --transport streamable-http --allow-host dogstack.example.invalid
+uv run --locked raggle-mcp --transport streamable-http --allow-host dogstack.example.invalid
 ```
 
-Corgi 轉接器在每次 HTTP 請求帶上 `Authorization: Bearer …`。使用既有 MCP SDK 的 `initialize` 握手，Corgi 可由 `server/discover` 探測後回退至 `2025-11-25`。每次 `tools/call` 取 `params._meta["com.github.whippet.corgi/grant"]` 的 `user_id`、`project_id`、`workspace_id`、`task_id`、`expires_at`。期限使用含時區的 ISO 8601。Corgi 轉接器負責向 Gateway 消費單次授權，Dogstack 驗證轉接器身分後才接受該 metadata。[MCP 版本相容性](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
+Corgi 轉接器在每次 HTTP 請求帶上 `Authorization: Bearer …`。使用既有 MCP SDK 的 `initialize` 握手，Corgi 可由 `server/discover` 探測後回退至 `2025-11-25`。每次 `tools/call` 取 `params._meta["com.github.whippet.corgi/grant"]` 的 `user_id`、`project_id`、`workspace_id`、`task_id`、`expires_at`。期限使用含時區的 ISO 8601。Corgi 轉接器負責向 Gateway 消費單次授權，Raggle 驗證轉接器身分後才接受該 metadata。[MCP 版本相容性](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
 
 Bearer 驗證失敗回 HTTP 401，稽核不採記未驗證的身分。授權缺漏、格式錯誤或過期回 MCP 工具錯誤，並寫入 `access_audit`。查詢時由 client library 重驗消費系統綁定、期限、用途、資料集與受眾，無法取得資源時回 `no_version`。
 
 ## stdio
 
-本機 MCP client 啟動 `uv run --locked dogstack-mcp --transport stdio`，並透過子行程環境固定 `DOGSTACK_USER_ID`、`DOGSTACK_PROJECT`、`DOGSTACK_WORKSPACE`，可另設 `DOGSTACK_TASK_ID`。由本機程序啟動者管理讀者身分。Corgi 授權只在驗證過的 HTTP 連線使用。
+本機 MCP client 啟動 `uv run --locked raggle-mcp --transport stdio`，並透過子行程環境固定 `RAGGLE_USER_ID`、`RAGGLE_PROJECT`、`RAGGLE_WORKSPACE`，可另設 `RAGGLE_TASK_ID`。由本機程序啟動者管理讀者身分。Corgi 授權只在驗證過的 HTTP 連線使用。
 
 ## 工具
 

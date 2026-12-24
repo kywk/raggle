@@ -5,11 +5,11 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from dogstack.access import ReaderIdentity, authorized_read
-from dogstack.embeddings import FakeProvider, configured_provider, embed_snapshot
-from dogstack.search import SearchResult, find, search
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.access import ReaderIdentity, authorized_read
+from raggle.embeddings import FakeProvider, configured_provider, embed_snapshot
+from raggle.search import SearchResult, find, search
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 WEB = "demo-policyholder-web"
@@ -173,7 +173,7 @@ class IntentProvider(FakeProvider):
 
 def test_dr_a13_paraphrases_and_a8(db_dsn, search_data):
     connection, refs = search_data
-    provider = configured_provider() if os.getenv("DOGSTACK_EVAL_REAL") == "1" else IntentProvider()
+    provider = configured_provider() if os.getenv("RAGGLE_EVAL_REAL") == "1" else IntentProvider()
     assert provider is not None
     with psycopg.connect(db_dsn) as admin:
         embed_snapshot(admin, WEB, refs[WEB].commit, provider)

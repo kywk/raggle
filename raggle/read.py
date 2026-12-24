@@ -7,8 +7,8 @@ from psycopg import Connection
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from dogstack.access import ReaderIdentity, ReadScope, authorized_read
-from dogstack.store import SnapshotRef, select_snapshot
+from raggle.access import ReaderIdentity, ReadScope, authorized_read
+from raggle.store import SnapshotRef, select_snapshot
 
 
 @dataclass(frozen=True, slots=True)

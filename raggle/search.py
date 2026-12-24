@@ -7,9 +7,9 @@ from psycopg import Connection
 from psycopg.rows import tuple_row
 from psycopg.types.json import Jsonb
 
-from dogstack.access import ReaderIdentity, authorized_read
-from dogstack.embeddings import EmbeddingProvider, configured_provider, vectors
-from dogstack.store import SnapshotRef
+from raggle.access import ReaderIdentity, authorized_read
+from raggle.embeddings import EmbeddingProvider, configured_provider, vectors
+from raggle.store import SnapshotRef
 
 
 @dataclass(frozen=True, slots=True)

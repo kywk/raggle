@@ -5,10 +5,10 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from dogstack.access import ReaderIdentity
-from dogstack.deployment import DeploymentConflict, end_deployment, record_deployment, resolve_deployment
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.access import ReaderIdentity
+from raggle.deployment import DeploymentConflict, end_deployment, record_deployment, resolve_deployment
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "demo-claims-api.snapshot.json"
 

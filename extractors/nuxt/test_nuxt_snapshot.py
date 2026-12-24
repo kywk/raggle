@@ -2,7 +2,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from dogstack.snapshot import read_json, validate_snapshot
+from raggle.snapshot import read_json, validate_snapshot
 
 EXTRACTOR = Path(__file__).resolve().parent
 FIXTURE = EXTRACTOR.parents[1] / "fixtures" / "nuxt"

@@ -1,10 +1,9 @@
-"""MCP transports for the Dogstack client library."""
+"""MCP transports for the Raggle client library."""
 
 import argparse
 import asyncio
 import hmac
 import logging
-import os
 import re
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
@@ -19,8 +18,9 @@ from starlette.applications import Starlette
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
-from dogstack import catalog, deployment, graph as relations, read, search as retrieval
-from dogstack.access import ReaderIdentity, record_read_audit
+from raggle import catalog, deployment, graph as relations, read, search as retrieval
+from raggle.access import ReaderIdentity, record_read_audit
+from raggle.settings import setting
 
 GRANT_KEY = "com.github.whippet.corgi/grant"
 LOCAL_HOSTS = ("localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*", "[::1]", "[::1]:*")
@@ -58,7 +58,7 @@ def _run_query(dsn, reader, query, arguments):
         with psycopg.connect(dsn) as connection:
             result = query(connection, reader, **arguments)
     except psycopg.Error:
-        raise RuntimeError("Dogstack database operation failed") from None
+        raise RuntimeError("Raggle database operation failed") from None
     if isinstance(result, deployment.DeploymentResolution):
         return result.to_json_dict()
     return result if isinstance(result, dict) else asdict(result)
@@ -68,7 +68,7 @@ def _server(
     dsn: str, reader: ReaderIdentity, *, require_grant: bool, allowed_hosts: tuple[str, ...] = LOCAL_HOSTS,
 ) -> FastMCP:
     server = FastMCP(
-        "Dogstack",
+        "Raggle",
         stateless_http=True,
         json_response=True,
         transport_security=TransportSecuritySettings(allowed_hosts=list(allowed_hosts)),
@@ -167,7 +167,7 @@ def create_http_app(
 ) -> Starlette:
     """Require the adapter's dedicated bearer token before accepting any MCP request."""
     if not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", bearer):
-        raise ValueError("configure a valid DOGSTACK_MCP_BEARER token")
+        raise ValueError("configure a valid RAGGLE_MCP_BEARER token")
     token = bearer.encode("ascii")
     unbound = ReaderIdentity(consumer=consumer, purpose=purpose, user_id="", project="", workspace="")
     app = _server(dsn, unbound, require_grant=True, allowed_hosts=allowed_hosts).streamable_http_app()
@@ -185,7 +185,7 @@ def create_http_app(
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="dogstack-mcp", description="Serve Dogstack read tools over MCP")
+    parser = argparse.ArgumentParser(prog="raggle-mcp", description="Serve Raggle read tools over MCP")
     parser.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
@@ -193,23 +193,23 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     def required(name: str) -> str:
-        value = os.environ.get(name, "")
+        value = setting(name, "")
         if not value.strip():
-            parser.error(f"set {name}")
+            parser.error(f"set RAGGLE_{name}")
         return value
 
-    dsn = required("DOGSTACK_DSN")
-    consumer = required("DOGSTACK_CONSUMER")
-    purpose = required("DOGSTACK_PURPOSE")
+    dsn = required("DSN")
+    consumer = required("CONSUMER")
+    purpose = required("PURPOSE")
     if args.transport == "stdio":
         reader = ReaderIdentity(
-            consumer=consumer, purpose=purpose, user_id=required("DOGSTACK_USER_ID"),
-            project=required("DOGSTACK_PROJECT"), workspace=required("DOGSTACK_WORKSPACE"),
-            task_id=os.environ.get("DOGSTACK_TASK_ID"),
+            consumer=consumer, purpose=purpose, user_id=required("USER_ID"),
+            project=required("PROJECT"), workspace=required("WORKSPACE"),
+            task_id=setting("TASK_ID"),
         )
         _server(dsn, reader, require_grant=False).run("stdio")
     else:
-        bearer = required("DOGSTACK_MCP_BEARER")
+        bearer = required("MCP_BEARER")
         try:
             app = create_http_app(
                 dsn, consumer=consumer, purpose=purpose, bearer=bearer,

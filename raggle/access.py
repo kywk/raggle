@@ -9,7 +9,7 @@ from psycopg import Connection
 from psycopg.pq import TransactionStatus
 from psycopg.rows import tuple_row
 
-from dogstack.store import SnapshotRef
+from raggle.store import SnapshotRef
 
 
 @dataclass(frozen=True, slots=True)

@@ -2,13 +2,17 @@
 
 | 舊入口 | PostgreSQL client library |
 |---|---|
-| Bloodhound 直接讀快照 JSON、`scope.json` | 擷取器以 `snapshot-v3` 交付合成快照，`bloodhound_report` 與分析器用 `dogstack.read.get`、`dogstack.graph.graph` 查詢 |
-| Charlotte `SnapshotIndex`、接受部署清單的 `resolve_deployment`、直接查詢部署與快照表 | `DogstackResolver` 用 `dogstack.deployment.resolve_deployment` 取得部署區間、標籤、`SnapshotRef` 與快照中繼資料 |
-| Charlotte `Locator` | 錯誤碼用 `dogstack.graph.locate_error`，堆疊符號用 `dogstack.read.get` |
+| Bloodhound 直接讀快照 JSON、`scope.json` | 擷取器以 `snapshot-v3` 交付合成快照，`bloodhound_report` 與分析器用 `raggle.read.get`、`raggle.graph.graph` 查詢 |
+| Charlotte `SnapshotIndex`、接受部署清單的 `resolve_deployment`、直接查詢部署與快照表 | `DogstackResolver` 用 `raggle.deployment.resolve_deployment` 取得部署區間、標籤、`SnapshotRef` 與快照中繼資料 |
+| Charlotte `Locator` | 錯誤碼用 `raggle.graph.locate_error`，堆疊符號用 `raggle.read.get` |
+
+## 由 dogstack 改用 raggle
+
+先移除舊的 `dogstack` 套件再安裝新版。將 `dogstack.*` 匯入改為 `raggle.*`，`DOGSTACK_*` 改為 `RAGGLE_*`，指令改為 `raggle`。查詢介面與回傳格式不變。Charlotte 已改用新名。Bloodhound 仍使用舊名，由[相容層](../adr/0005-rename-to-raggle.md)支援。
 
 ## 登記並匯入合成資料集
 
-以下範例使用 Python 3.12 以上。在 Dogstack repo 根目錄執行 `uv sync`，以 `uv run python` 執行範例。消費系統在自己的 Python 專案安裝同一版 `dogstack` 套件。本機可用 `uv add --editable /path/to/dogstack` 接上 checkout。
+以下範例使用 Python 3.12 以上。在 Raggle repo 根目錄執行 `uv sync`，以 `uv run python` 執行範例。消費系統在自己的 Python 專案安裝同一版 `raggle` 套件。本機可用 `uv add --editable /path/to/raggle` 接上 checkout。
 
 先在本機合成測試資料庫執行 Flyway migration。部署端管理者建立資料集、服務、消費系統與資料集讀者。以下角色名稱與資料皆為合成範例，登入連線資訊由測試部署提供。[資料庫角色設定](store.md#配置資料庫角色)
 
@@ -51,14 +55,14 @@ from pathlib import Path
 
 import psycopg
 
-from dogstack.deployment import record_deployment
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.deployment import record_deployment
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 fixtures = {
-    "demo-claims-api": "DOGSTACK_DEMO_API_CI_DSN",
-    "demo-policyholder-web": "DOGSTACK_DEMO_WEB_CI_DSN",
-    "demo-claims-review": "DOGSTACK_DEMO_REVIEW_CI_DSN",
+    "demo-claims-api": "RAGGLE_DEMO_API_CI_DSN",
+    "demo-policyholder-web": "RAGGLE_DEMO_WEB_CI_DSN",
+    "demo-claims-review": "RAGGLE_DEMO_REVIEW_CI_DSN",
 }
 for service, dsn in fixtures.items():
     snapshot = read_json(Path("fixtures") / f"{service}.snapshot.json")
@@ -88,12 +92,12 @@ for service, dsn in fixtures.items():
 
 ## 從 Corgi 工具授權建立讀者身分
 
-以 [Dogstack MCP](mcp.md) 接入 Corgi 時，由 MCP 伺服器驗證轉接器 bearer 並讀取每次工具呼叫的授權。直接使用 client library 的產品轉接層須先驗證轉接器身分與該次工具授權，從 metadata 的 `user_id`、`project_id`、`workspace_id`、`task_id`、`expires_at` 建立 `ReaderIdentity`。下例假設授權欄位已驗證，且期限已解析成含時區的 `datetime`。消費系統、用途與資料庫連線由伺服器端固定，使用的用途須與 `dataset_reader.purpose` 相同。
+以 [Raggle MCP](mcp.md) 接入 Corgi 時，由 MCP 伺服器驗證轉接器 bearer 並讀取每次工具呼叫的授權。直接使用 client library 的產品轉接層須先驗證轉接器身分與該次工具授權，從 metadata 的 `user_id`、`project_id`、`workspace_id`、`task_id`、`expires_at` 建立 `ReaderIdentity`。下例假設授權欄位已驗證，且期限已解析成含時區的 `datetime`。消費系統、用途與資料庫連線由伺服器端固定，使用的用途須與 `dataset_reader.purpose` 相同。
 
 ```python
 from datetime import UTC, datetime
 
-from dogstack.access import ReaderIdentity
+from raggle.access import ReaderIdentity
 
 
 def reader_from_grant(grant, *, consumer, purpose):
@@ -126,8 +130,8 @@ Bloodhound 用 `demo_bh_reader` 連線，指定 `demo-bloodhound` 與 `impact-an
 重播部署時，依下方 CH-11 用相同環境與時間解析每個涉及的服務。確認各服務的候選都有可用快照後，將各次解析的 `candidate.snapshot` 合併為清單，傳入 `graph(versions=snapshots)`。已知 commit 時也可直接傳入 `{service: commit}`，並存版本可用陣列。選擇集須包含起點服務，走訪範圍以集合中的服務與快照為限。`versions` 與 `commit` 擇一使用。保留各路徑的起點、端點與關聯所屬快照，讓報告可辨識每個並存版本。所選快照缺失、尚未就緒或無權讀取時，回傳 `no_version`。
 
 ```python
-from dogstack.graph import graph
-from dogstack.read import get
+from raggle.graph import graph
+from raggle.read import get
 
 request = {
     "service": "demo-claims-api",
@@ -153,7 +157,7 @@ if operation.status == "complete":
 
 Charlotte 讀取 `graph` 時，遇到上述停止理由應保留 `partial_coverage`，只列出已確認的功能，並提示尚有無法解析的呼叫。已知路徑的 `leaf` 只表示該分支走完。
 
-**BH-13 欄位型別。** 從 `nodes[].entity["attributes"]` 取欄位的 `operation_id`、`direction`、`path` 與 `type`，用 `nodes[].evidence` 和快照參照說明判定依據。Dogstack 的 `type` 是字串，擷取器與分析器須約定能保存列舉值的表示法，例如 `enum:["closed","pending"]`。擷取結果若只有 `string`，列舉值相容性應標為未知。新增至少兩個合成案例，例如型別未變且相容，以及新增下游無法接受的列舉值，分別核對判定與證據。
+**BH-13 欄位型別。** 從 `nodes[].entity["attributes"]` 取欄位的 `operation_id`、`direction`、`path` 與 `type`，用 `nodes[].evidence` 和快照參照說明判定依據。Raggle 的 `type` 是字串，擷取器與分析器須約定能保存列舉值的表示法，例如 `enum:["closed","pending"]`。擷取結果若只有 `string`，列舉值相容性應標為未知。新增至少兩個合成案例，例如型別未變且相容，以及新增下游無法接受的列舉值，分別核對判定與證據。
 
 **BH-14 整合驗收。** 以本機 PostgreSQL 重播 A–H 及 BH-13 案例，讓 `fixtures/bh-10/verify.py` 走 client library。依下方的存取控管驗收重播跨租戶、撤權及無權限情境，跑既有測試並在 Bloodhound devlog 記錄命令、耗時與結果。
 
@@ -177,9 +181,9 @@ Charlotte 讀取 `graph` 時，遇到上述停止理由應保留 `partial_covera
 ```python
 from datetime import UTC, datetime
 
-from dogstack.deployment import resolve_deployment
-from dogstack.graph import locate_error
-from dogstack.read import get
+from raggle.deployment import resolve_deployment
+from raggle.graph import locate_error
+from raggle.read import get
 
 resolution = resolve_deployment(
     connection, reader, environment="demo-stage", service="demo-claims-review",
@@ -209,7 +213,7 @@ if resolution.status == "complete":
 
 ## Bloodhound 與 Charlotte 的檢索模式
 
-兩者呼叫 `dogstack.search.search` 預設改用 `mode="hybrid"`，共用 [embed 設定](cli.md#匯入後補算向量)。
+兩者呼叫 `raggle.search.search` 預設改用 `mode="hybrid"`，共用 [embed 設定](cli.md#匯入後補算向量)。
 Bloodhound 重播影響分析、Charlotte 重播事件定位時，請固定 service、commit 並傳
 `mode="lexical"`（CLI 用 `--mode lexical`，MCP 傳 `mode`）。讀取命中的 `sources`
 辨識字面與向量來源。若 `degraded == "lexical_only"`，請保留降級標示。
@@ -217,7 +221,7 @@ Bloodhound 重播影響分析、Charlotte 重播事件定位時，請固定 serv
 沿用前面 BH-12 的 `operation` 或 CH-12 的 `resolution`，在各自的連線及授權下重播。Bloodhound 固定報告中的操作版本，跨服務走訪另傳 `versions`。Charlotte 只在事發版本唯一且就緒後搜尋，保留原本的錯誤碼與符號精確定位流程。
 
 ```python
-from dogstack.search import search
+from raggle.search import search
 
 # Bloodhound
 if operation.status == "complete":
@@ -236,9 +240,9 @@ if resolution.status == "complete":
 
 ## 結構化條件
 
-Bloodhound 與 Charlotte 可用 `dogstack.search.find(connection, reader, kind="operation",
+Bloodhound 與 Charlotte 可用 `raggle.search.find(connection, reader, kind="operation",
 filters={"effect": "read", "response_path": "items[].claimId"})`。MCP 的 `find` 接受相同查詢參數。
-CLI 範例為 `dogstack find --kind operation --filters '{"effect":"read","response_path":"items[].claimId"}'`。
+CLI 範例為 `raggle find --kind operation --filters '{"effect":"read","response_path":"items[].claimId"}'`。
 可另傳 text 做字面篩選，service、commit 與 limit 同 search。
 
 | 實體 | filters 可用鍵（值為非空字串） |

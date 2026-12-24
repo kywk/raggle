@@ -31,11 +31,11 @@ def apply_migrations(connection: psycopg.Connection, directory: Path = MIGRATION
 
 @pytest.fixture
 def db_dsn() -> Iterator[str]:
-    admin_dsn = os.environ.get("DOGSTACK_TEST_DSN")
+    admin_dsn = os.environ.get("RAGGLE_TEST_DSN")
     if not admin_dsn:
-        pytest.skip("Set DOGSTACK_TEST_DSN to a PostgreSQL maintenance database with CREATEDB access")
+        pytest.skip("Set RAGGLE_TEST_DSN to a PostgreSQL maintenance database with CREATEDB access")
 
-    prefix = os.environ.get("DOGSTACK_TEST_DB_PREFIX", "ds-core")
+    prefix = os.environ.get("RAGGLE_TEST_DB_PREFIX", "ds-core")
     name = f"{prefix}-{uuid4().hex}"
     identifier = sql.Identifier(name)
     with psycopg.connect(admin_dsn, autocommit=True) as admin:
@@ -53,7 +53,7 @@ def db_dsn() -> Iterator[str]:
 def role_connection(db_dsn):
     """Provision separate test principals and connect as them without passwords."""
     roles = []
-    prefix = os.environ.get("DOGSTACK_TEST_DB_PREFIX", "ds-core")
+    prefix = os.environ.get("RAGGLE_TEST_DB_PREFIX", "ds-core")
 
     @contextmanager
     def connect(group, register):

@@ -5,12 +5,12 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from dogstack.access import ReaderIdentity
-from dogstack.deployment import record_deployment, resolve_deployment
-from dogstack.graph import GraphResult, graph, locate_error
-from dogstack.read import EntitySelection, get
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.access import ReaderIdentity
+from raggle.deployment import record_deployment, resolve_deployment
+from raggle.graph import GraphResult, graph, locate_error
+from raggle.read import EntitySelection, get
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 READER = ReaderIdentity("demo-agent", "analysis", "demo-user", "demo-project", "demo-workspace", "demo-task")
@@ -249,7 +249,7 @@ def test_dr_a10_field_paths_stop_on_cycles_and_report_coverage(knowledge):
 
 
 def test_dr_a18_supplies(knowledge, db_dsn):
-    from dogstack.catalog import export_catalog
+    from raggle.catalog import export_catalog
     from extractors.spring.supplies import supplies
 
     (api, _, _), publish = knowledge
@@ -277,7 +277,7 @@ def test_dr_a18_supplies(knowledge, db_dsn):
 
 
 def test_ai_supply_cannot_bind_even_with_confirmation(knowledge, db_dsn):
-    from dogstack.catalog import export_catalog
+    from raggle.catalog import export_catalog
 
     (api, _, _), publish = knowledge
     search, detail, _, status = api["entities"]

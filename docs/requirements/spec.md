@@ -1,4 +1,4 @@
-# Dogstack 共用軟體知識庫規格（重建版）
+# Raggle 共用軟體知識庫規格（重建版）
 
 本版取代 snapshot-v1 規格，決策理由見 [ADR 0001](../adr/0001-rebuild-on-postgresql-entity-relation-model.md)、[ADR 0002](../adr/0002-five-layer-access-control-with-audience.md) 與 [ADR 0003](../adr/0003-multimodal-retrieval-on-postgresql.md)、[ADR 0004](../adr/0004-analysis-pipeline-deterministic-first-ai-overlay.md)，用語以 [GLOSSARY](../../GLOSSARY.md) 為準。舊驗收 DS-A1～A9 中仍成立的語意已併入下方 DR 驗收。
 
@@ -15,13 +15,13 @@ snapshot-v1 只記錄呼叫與欄位讀取證據，沒有功能、語意描述�
 
 ## Solution
 
-Dogstack 重建為上線規格的共用知識服務：
+Raggle 重建為上線規格的共用知識服務：
 
 - 各**服務**的 CI 以外部擷取器產生**快照**，寫進 PostgreSQL 中統一的實體＋**關聯**模型。每筆知識都附**證據**。
 - **消費系統**透過 CLI、client library 或 MCP 查詢。同一份知識可用多種方式查：混合檢索（向量語意＋中文字面）、結構化屬性條件、關聯圖多跳追蹤；並依**部署紀錄**解析事發版本。
 - 每次讀取都經過五層存取控管：**消費系統**綁定、**資料集**×**用途**授權、**受眾**交集、即時重驗、資料庫 Row-Level Security。
-- 對需要低延遲、面向終端使用者的產品，Dogstack 依其受眾匯出經 MR 審核的**目錄包**；該產品執行期只讀目錄包，不直接查 Dogstack。
-- Dogstack 提供通用分析腳本 `dogstack analyze`：先以框架擷取器與呼叫圖引擎確定性地擷取功能、操作、符號與專案內／跨專案關聯，再由 AI 補缺描述與同義詞並寫入服務 repo 的覆蓋檔、經 MR 審核；各服務 CI 只做確定性擷取與匯入。沒有擷取器的框架才以 AI 全面分析，且每筆都附證據。
+- 對需要低延遲、面向終端使用者的產品，Raggle 依其受眾匯出經 MR 審核的**目錄包**；該產品執行期只讀目錄包，不直接查 Raggle。
+- Raggle 提供通用分析腳本 `raggle analyze`：先以框架擷取器與呼叫圖引擎確定性地擷取功能、操作、符號與專案內／跨專案關聯，再由 AI 補缺描述與同義詞並寫入服務 repo 的覆蓋檔、經 MR 審核；各服務 CI 只做確定性擷取與匯入。沒有擷取器的框架才以 AI 全面分析，且每筆都附證據。
 - 每個欄位標示來源（擷取、宣告、AI 提案、已審核）；AI 提案的受眾、讀寫效果、必要角色與參數供給在審核前不生效。
 
 ## User Stories
@@ -58,7 +58,7 @@ Dogstack 重建為上線規格的共用知識服務：
 
 ### 保戶智能客服（customer-assistant）
 
-25. As a customer-assistant 的維護者, I want to 匯出只含 policyholder 受眾、**正式快照**的**目錄包**, so that 執行期不依賴 Dogstack 可用性。
+25. As a customer-assistant 的維護者, I want to 匯出只含 policyholder 受眾、**正式快照**的**目錄包**, so that 執行期不依賴 Raggle 可用性。
 26. As a customer-assistant 的維護者, I want to 目錄包只含 effect 為 read 的操作, so that 任何寫入操作都不可能出現在白名單候選中。
 27. As a customer-assistant 的維護者, I want to 目錄包帶有來源快照與內容摘要, so that 能追溯每一版目錄包來自哪些 commit。
 28. As a customer-assistant 的維護者, I want to 目錄包的輸出是決定性的（同樣輸入得到同樣 digest）, so that MR diff 只顯示真正的變更。
@@ -81,13 +81,13 @@ Dogstack 重建為上線規格的共用知識服務：
 39. As a Bloodhound agent, I want to 欄位帶型別, so that 型別變更的影響判斷不需要猜測。
 40. As a Bloodhound agent, I want to 查到哪些前端功能使用某個操作, so that 影響分析能延伸到使用者畫面。
 41. As a Bloodhound agent, I want to 結果區分「無版本」「覆蓋不足」「已驗證無相依」, so that 不會把未知當成不受影響。
-42. As a Bloodhound 維護者, I want to 透過 Dogstack client library 查詢而不是自己讀快照檔, so that 授權與版本選擇不被繞過。
+42. As a Bloodhound 維護者, I want to 透過 Raggle client library 查詢而不是自己讀快照檔, so that 授權與版本選擇不被繞過。
 
 ### 未來的業務員與內部人員智能客服
 
-43. As a 業務員入口智能客服的維護者, I want to 用 sales_agent 受眾匯出自己的目錄包, so that 不需改動 Dogstack 即可接入。
+43. As a 業務員入口智能客服的維護者, I want to 用 sales_agent 受眾匯出自己的目錄包, so that 不需改動 Raggle 即可接入。
 44. As a 內部人員儀表板的維護者, I want to 實體帶 required_roles, so that 我的後端能在執行期依使用者角色再過濾。
-45. As a 內部人員儀表板的維護者, I want to Dogstack 不保存任何使用者角色, so that 角色只有一個事實來源。
+45. As a 內部人員儀表板的維護者, I want to Raggle 不保存任何使用者角色, so that 角色只有一個事實來源。
 
 ### 稽核者
 
@@ -127,13 +127,13 @@ Dogstack 重建為上線規格的共用知識服務：
 ### 模組
 
 - **知識模型與儲存**：PostgreSQL 16+ 上的實體＋關聯資料表，以 Flyway SQL migration 管理。`pg_trgm` 提供中文字面檢索，同義詞欄位補足兩字詞；`pgvector` ≥ 0.8 提供語意檢索（見下節「多樣態查詢」）；屬性存於 JSONB 並以 GIN 索引支援結構化查詢。
-- **向量補算器**：`dogstack embed` 為已匯入快照的實體向量化，寫入以模型區分的向量表；embedding 供應方為 OpenAI-compatible `/embeddings`，模型名稱與維度由設定決定。
+- **向量補算器**：`raggle embed` 為已匯入快照的實體向量化，寫入以模型區分的向量表；embedding 供應方為 OpenAI-compatible `/embeddings`，模型名稱與維度由設定決定。
 - **匯入器**：驗證快照 JSON schema 與參照完整性，以單一交易原子發布；冪等（同識別同內容不變）、衝突（同識別異內容拒絕）。
 - **存取控管**：五層，見下節；應用層與 RLS 各自強制。
 - **查詢服務**：一個 Python client library 是唯一的查詢實作；CLI、MCP（Streamable HTTP 與本機 stdio）只是它的薄封裝。
 - **目錄包匯出器**：依消費系統的受眾上限，從正式快照產出目錄包 v1。
-- **參考擷取器**：Nuxt 前端（頁面與 API 呼叫）與 Spring 後端（OpenAPI＋程式標註＋出站 client wrapper 呼叫）。擷取器是外部產出者，Dogstack 核心不依賴 Node 或 JDK；各服務的實際設定留在該服務 repo 或 `local/`。
-- **分析協調器**：`dogstack analyze <repo>` 辨識技術棧，依序執行框架擷取器、呼叫圖供應者、合併覆蓋檔，輸出快照；`--enrich` 由 AI 產生或更新覆蓋檔提案。
+- **參考擷取器**：Nuxt 前端（頁面與 API 呼叫）與 Spring 後端（OpenAPI＋程式標註＋出站 client wrapper 呼叫）。擷取器是外部產出者，Raggle 核心不依賴 Node 或 JDK；各服務的實際設定留在該服務 repo 或 `local/`。
+- **分析協調器**：`raggle analyze <repo>` 辨識技術棧，依序執行框架擷取器、呼叫圖供應者、合併覆蓋檔，輸出快照；`--enrich` 由 AI 產生或更新覆蓋檔提案。
 - **呼叫圖供應者**：可替換的介面，把語言層級的符號與呼叫、匯入轉成快照實體與關聯；第一個實作讀取 CodeGraph 的 SQLite 索引。
 - **Skill**：指導 AI agent 執行 `analyze --enrich`、審閱提案，以及對沒有擷取器的框架做全 AI 分析（產生快照 → 驗證 → 預覽匯入 → 檢查覆蓋缺口）。
 - **CI 範本**：GitLab CI include 範本，供服務 repo 在 MR 階段預覽匯入、合併後 promote、匯入後補算向量。
@@ -177,7 +177,7 @@ Dogstack 重建為上線規格的共用知識服務：
 
 寫入身分：每個服務的 CI 有獨立寫入身分，只能寫自己的資料集。MCP 讀者身分取自 Corgi 工具授權 metadata（user_id、project、workspace、task、expires_at），bearer 驗證失敗或授權過期一律拒絕。
 
-知識可見不等於可呼叫：Dogstack 的權限只決定知識能否被看見或推薦，永不授予呼叫 API 的權限。
+知識可見不等於可呼叫：Raggle 的權限只決定知識能否被看見或推薦，永不授予呼叫 API 的權限。
 
 ### 查詢介面
 
@@ -221,7 +221,7 @@ GraphQL 不在本版提供；若日後需要，只能以建立在 client library
 - **權限類**（`audiences`、`effect`、`required_roles`、`supplies`）的 `ai_proposed` 在審核前視同未填：受眾為空、效果為 `write`、參數供給不進目錄包；RLS 與目錄包匯出器以生效值判斷。
 - 查詢結果可選擇回傳欄位來源（`get` 預設回傳，`search` 以參數開啟）。
 
-### 分析流程（`dogstack analyze`）
+### 分析流程（`raggle analyze`）
 
 1. **辨識**：依 repo 內容判斷技術棧（Nuxt、Spring，日後擴充），讀取服務 repo 的擷取設定。
 2. **確定性擷取**：框架擷取器產生功能、操作、欄位、`uses`、`call`、`supplies`（宣告）；呼叫圖供應者產生符號、`invokes`、`imports`、`implements`。
@@ -242,7 +242,7 @@ GraphQL 不在本版提供；若日後需要，只能以建立在 client library
 
 - 功能、操作、欄位、`uses`、`call`、`supplies` 與其證據永久保留。
 - 符號、`invokes`、`imports` 只保留於：預覽快照、各服務最新正式快照、被部署紀錄引用的快照。
-- `dogstack prune` 清除其餘快照的符號層級資料，並在快照記錄「符號層級已清除」；之後的 `graph` 在這些快照上回傳 `partial_coverage` 並附停止理由。
+- `raggle prune` 清除其餘快照的符號層級資料，並在快照記錄「符號層級已清除」；之後的 `graph` 在這些快照上回傳 `partial_coverage` 並附停止理由。
 
 查詢結果狀態沿用 v1：`complete`、`no_version`、`ambiguous_version`、`partial_coverage`、`no_dependency`；無權限一律回 `no_version`。
 
@@ -274,7 +274,7 @@ GraphQL 不在本版提供；若日後需要，只能以建立在 client library
 }
 ```
 
-`cards[].template` 的元件詞彙由各消費系統定義，Dogstack 只保存並原樣輸出。`llm_visible` v1 一律為 false；改為 true 必須經消費系統的審核流程。
+`cards[].template` 的元件詞彙由各消費系統定義，Raggle 只保存並原樣輸出。`llm_visible` v1 一律為 false；改為 true 必須經消費系統的審核流程。
 
 ## Testing Decisions
 
@@ -318,7 +318,7 @@ GraphQL 不在本版提供；若日後需要，只能以建立在 client library
 ## Out of Scope
 
 - 終端使用者角色的保存與授權判斷（由各消費系統負責）。
-- 呼叫任何業務 API 或代理執行（Dogstack 只提供知識）。
+- 呼叫任何業務 API 或代理執行（Raggle 只提供知識）。
 - HTTP REST 與 GraphQL 查詢介面（只有 CLI、library、MCP；GraphQL 日後僅能以 library 轉接層加入）。
 - 非 HTTP 出站呼叫（RFC、訊息佇列）的呼叫鏈擷取（本版記為覆蓋缺口）。
 - 在一般 CI 中呼叫 AI 或由 AI 直接寫入資料庫（AI 只產生覆蓋檔提案，經 MR 審核）。

@@ -1,10 +1,10 @@
-"""Validate a Dogstack snapshot and report coverage with resolved evidence."""
+"""Validate a Raggle snapshot and report coverage with resolved evidence."""
 
 import argparse
 import json
 from pathlib import Path
 
-from dogstack.snapshot import read_json, validate_snapshot
+from raggle.snapshot import read_json, validate_snapshot
 
 
 def main() -> None:

@@ -16,7 +16,7 @@ SERVICE = ROOT / "fixtures/spring"
 
 
 def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
-    template = (ROOT / "ci/gitlab/dogstack.gitlab-ci.yml").read_text()
+    template = (ROOT / "ci/gitlab/raggle.gitlab-ci.yml").read_text()
     script = dedent(template.split("  script:\n    - |\n", 1)[1])
     fixture = json.loads((SERVICE / "expected.snapshot.json").read_text())
 
@@ -27,8 +27,8 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
     def run(source, commit, **settings):
         env = {
             "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}",
-            "DOGSTACK_DSN": ci_dsn,
-            "DOGSTACK_SERVICE": fixture["service"],
+            "RAGGLE_DSN": ci_dsn,
+            "RAGGLE_SERVICE": fixture["service"],
             "CI_PROJECT_URL": fixture["repo"],
             "CI_PROJECT_DIR": str(SERVICE),
             "CI_PIPELINE_SOURCE": source,
@@ -38,7 +38,7 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
         job = subprocess.run(["sh", "-c", script], env=env, cwd=SERVICE,
                              capture_output=True, text=True, timeout=60)
         if source == "push" and not settings:
-            assert job.returncode != 0 and "DOGSTACK_EMBED_BASE_URL" in job.stderr
+            assert job.returncode != 0 and "RAGGLE_EMBED_BASE_URL" in job.stderr
         else:
             assert job.returncode == 0, job.stderr
         results = [json.loads(line) for line in job.stdout.splitlines()]
@@ -56,7 +56,7 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
         else:
             imported, promoted, embedded = results
             assert released and promoted == imported
-            assert embedded["model"] == settings.get("DOGSTACK_EMBED_MODEL", "fake")
+            assert embedded["model"] == settings.get("RAGGLE_EMBED_MODEL", "fake")
             print(f"model={embedded['model']}")
             assert vectors == len(fixture["entities"]) > 0
             assert embedded["computed"] + embedded["reused"] == vectors
@@ -79,10 +79,10 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
             thread = Thread(target=server.serve_forever)
             thread.start()
             try:
-                run("push", "5" * 40, DOGSTACK_EMBED_MODEL="demo-vector",
-                    DOGSTACK_EMBED_BASE_URL=f"http://127.0.0.1:{server.server_port}/v1",
-                    DOGSTACK_EMBED_DIMENSIONS="2")
+                run("push", "5" * 40, RAGGLE_EMBED_MODEL="demo-vector",
+                    RAGGLE_EMBED_BASE_URL=f"http://127.0.0.1:{server.server_port}/v1",
+                    RAGGLE_EMBED_DIMENSIONS="2")
             finally:
                 server.shutdown()
                 thread.join()
-        run("push", fixture["commit"], DOGSTACK_EMBED_FAKE="1")  # fast-forward
+        run("push", fixture["commit"], RAGGLE_EMBED_FAKE="1")  # fast-forward

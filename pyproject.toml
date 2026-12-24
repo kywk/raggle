@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dogstack"
+name = "raggle"
 version = "0.1.0"
 description = "Shared software knowledge base"
 requires-python = ">=3.12"
@@ -16,17 +16,20 @@ dependencies = [
 ]
 
 [project.scripts]
-dogstack = "dogstack.cli:main"
-dogstack-mcp = "dogstack.mcp:main"
+raggle = "raggle.cli:main"
+raggle-mcp = "raggle.mcp:main"
+# Old names, see docs/adr/0005-rename-to-raggle.md.
+dogstack = "raggle.cli:main"
+dogstack-mcp = "raggle.mcp:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
 
 [tool.setuptools]
-packages = ["dogstack"]
+packages = ["raggle", "dogstack"]
 
 [tool.setuptools.package-data]
-dogstack = ["snapshot-v3.schema.json", "metadata.schema.json"]
+raggle = ["snapshot-v3.schema.json", "metadata.schema.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

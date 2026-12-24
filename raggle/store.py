@@ -8,7 +8,7 @@ from psycopg import Connection, Cursor
 from psycopg.rows import tuple_row
 from psycopg.types.json import Jsonb
 
-from dogstack.snapshot import validate_snapshot
+from raggle.snapshot import validate_snapshot
 
 
 @dataclass(frozen=True, slots=True)

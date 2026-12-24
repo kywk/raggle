@@ -9,10 +9,10 @@ from typing import Literal, TypedDict, get_args
 from psycopg import Connection
 from psycopg.rows import dict_row, tuple_row
 
-from dogstack.access import ReaderIdentity, ReadScope, authorized_read
-from dogstack.deployment import DeploymentResolution
-from dogstack.read import _read_evidence, _select_entities
-from dogstack.store import SnapshotRef
+from raggle.access import ReaderIdentity, ReadScope, authorized_read
+from raggle.deployment import DeploymentResolution
+from raggle.read import _read_evidence, _select_entities
+from raggle.store import SnapshotRef
 
 Direction = Literal["incoming", "outgoing", "both"]
 CallStop = Literal["dynamic_url", "unmapped_service", "non_http", "call_depth", "ambiguous_method"]

@@ -3,10 +3,10 @@ from pathlib import Path
 
 import psycopg
 
-from dogstack.access import ReaderIdentity
-from dogstack.analyze import analyze
-from dogstack.graph import graph
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.access import ReaderIdentity
+from raggle.analyze import analyze
+from raggle.graph import graph
+from raggle.store import import_snapshot, promote_snapshot
 
 ROOT = Path(__file__).resolve().parents[1] / "fixtures/call-chain"
 READER = ReaderIdentity("demo-agent", "analysis", "demo-user", "demo-project", "demo-workspace", "demo-task")

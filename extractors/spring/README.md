@@ -1,8 +1,8 @@
 # Spring 參考擷取器
 
-從服務固定版本的 OpenAPI 3 JSON 與 Java 原始碼產生 Dogstack 快照。擷取器用 Python 3.12 以上執行，快照通過 Dogstack 驗證後才寫到標準輸出。
+從服務固定版本的 OpenAPI 3 JSON 與 Java 原始碼產生 Raggle 快照。擷取器用 Python 3.12 以上執行，快照通過 Raggle 驗證後才寫到標準輸出。
 
-在 Dogstack 專案根目錄重播合成範例。
+在 Raggle 專案根目錄重播合成範例。
 
 ```sh
 mkdir -p local
@@ -31,7 +31,7 @@ uv run python -m extractors.spring \
 
 ## 追蹤出站呼叫
 
-在服務的 `config.json` 加入 `client_wrappers`，再執行 `dogstack analyze`。空物件也能擷取操作的實作與同服務方法。省略兩個設定時維持原有擷取範圍。
+在服務的 `config.json` 加入 `client_wrappers`，再執行 `raggle analyze`。空物件也能擷取操作的實作與同服務方法。省略兩個設定時維持原有擷取範圍。
 
 ```json
 {

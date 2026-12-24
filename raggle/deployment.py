@@ -8,8 +8,8 @@ from typing import Literal
 from psycopg import Connection
 from psycopg.rows import dict_row, tuple_row
 
-from dogstack.access import ReaderIdentity, authorized_read
-from dogstack.store import SnapshotRef
+from raggle.access import ReaderIdentity, authorized_read
+from raggle.store import SnapshotRef
 
 DeploymentStatus = Literal["complete", "no_version", "ambiguous_version", "snapshot_not_ready"]
 

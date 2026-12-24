@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from dogstack import cli
-from dogstack.snapshot import ContractError, read_json, validate_snapshot
+from raggle import cli
+from raggle.snapshot import ContractError, read_json, validate_snapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 

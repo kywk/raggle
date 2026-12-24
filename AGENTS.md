@@ -1,4 +1,4 @@
-# dogstack 工作規範
+# raggle 工作規範
 
 維護多系統共用的軟體知識庫（PostgreSQL 上的實體＋關聯模型、五層存取控管、CLI／MCP／目錄包匯出）；公司案例保存在 local/。
 

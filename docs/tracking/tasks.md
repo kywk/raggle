@@ -36,7 +36,7 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 
 | 任務 | 內容 | 前置 | 完成條件 |
 |---|---|---|---|
-| DR-16 向量儲存與補算 | migration：移除 `entity.embedding`、新增以模型區分的向量表與 HNSW 部分索引；`dogstack embed`（批次、內容雜湊沿用、OpenAI-compatible 供應方、決定性假供應方）；pgvector ≥ 0.8 檢查 | DR-15 | DR-A15 通過 |
+| DR-16 向量儲存與補算 | migration：移除 `entity.embedding`、新增以模型區分的向量表與 HNSW 部分索引；`raggle embed`（批次、內容雜湊沿用、OpenAI-compatible 供應方、決定性假供應方）；pgvector ≥ 0.8 檢查 | DR-15 | DR-A15 通過 |
 | DR-17 混合檢索 | `search` 新增 `mode`（hybrid 預設），SQL 內 RRF 合併、完全相符置頂、iterative scan、降級標示；合成換句話說題組 | DR-16 | DR-A13（以假供應方驗契約＋真實模型離線報告）、DR-A14 通過；DR-A8 不退步 |
 | DR-18 結構化查詢 | `find`：各實體種類屬性白名單、JSONB 包含查詢、GIN 索引；CLI 與 MCP 封裝 | DR-15 | DR-A16 通過 |
 | DR-19 Spring 呼叫鏈 | Spring 擷取器出站 client wrapper 設定、同服務方法追蹤、`implements` 與 `call`、動態網址與非 HTTP 覆蓋缺口；合成三層服務 fixture | DR-12 | DR-A17 通過 |
@@ -47,11 +47,12 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 
 | 任務 | 內容 | 前置 | 完成條件 |
 |---|---|---|---|
-| DR-22 分析協調器 | 快照 `schema_version: 3`（欄位來源、`invokes`、`imports`、symbol 屬性）；`dogstack analyze`：技術棧辨識、呼叫既有 Nuxt／Spring 擷取器、合併覆蓋檔、驗證與覆蓋缺口報告 | DR-20 | DR-A19 通過 |
+| DR-22 分析協調器 | 快照 `schema_version: 3`（欄位來源、`invokes`、`imports`、symbol 屬性）；`raggle analyze`：技術棧辨識、呼叫既有 Nuxt／Spring 擷取器、合併覆蓋檔、驗證與覆蓋缺口報告 | DR-20 | DR-A19 通過 |
 | DR-23 欄位來源與覆蓋檔 | 欄位來源儲存與優先序；權限類 `ai_proposed` 不生效（應用層＋RLS＋匯出器）；`.dogstack/metadata.yaml` schema；`analyze --enrich` 與 skill 改寫（提案附證據、審閱流程、全 AI 模式） | DR-22 | DR-A20 通過；skill 可在合成 repo 產生提案 |
-| DR-24 CI 範本 | `ci/gitlab/dogstack.gitlab-ci.yml`：MR 預覽匯入、合併後 promote、匯入後 `embed`；只用確定性步驟 | DR-22、DR-16 | DR-A21 以合成服務重播通過 |
+| DR-24 CI 範本 | `ci/gitlab/raggle.gitlab-ci.yml`：MR 預覽匯入、合併後 promote、匯入後 `embed`；只用確定性步驟 | DR-22、DR-16 | DR-A21 以合成服務重播通過 |
 | DR-25 呼叫圖供應者 | 供應者介面；CodeGraph SQLite 轉接（在拋棄式 checkout 建索引）；`invokes`、`imports`、`implements`；`graph` 混合走訪 | DR-22 | DR-A22 通過；授權與 CI 可用性已確認 |
-| DR-26 保留策略 | `dogstack prune`、快照「符號層級已清除」標示、`graph` 回 `partial_coverage` | DR-25 | DR-A23 通過 |
+| DR-26 保留策略 | `raggle prune`、快照「符號層級已清除」標示、`graph` 回 `partial_coverage` | DR-25 | DR-A23 通過 |
+| DR-27 更名 | 套件、指令、環境變數與文件由 Dogstack 改為 Raggle，保留[已存資料的識別](../adr/0005-rename-to-raggle.md)與舊名相容層 | DR-24 | 全套測試通過；舊的匯入、指令與環境變數有測試 |
 
 ## 平行化
 

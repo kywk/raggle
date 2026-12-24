@@ -10,10 +10,10 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from starlette.testclient import TestClient
 
-from dogstack.deployment import record_deployment
-from dogstack.mcp import GRANT_KEY, create_http_app
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.deployment import record_deployment
+from raggle.mcp import GRANT_KEY, create_http_app
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 API = Path(__file__).resolve().parents[1] / "fixtures" / "demo-claims-api.snapshot.json"
 
@@ -21,11 +21,11 @@ API = Path(__file__).resolve().parents[1] / "fixtures" / "demo-claims-api.snapsh
 async def check_stdio(dsn, grant, service):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "dogstack.mcp"],
+        args=["-m", "raggle.mcp"],
         env={
-            "DOGSTACK_DSN": dsn, "DOGSTACK_CONSUMER": "demo-portal", "DOGSTACK_PURPOSE": "assist",
-            "DOGSTACK_USER_ID": "demo-local", "DOGSTACK_PROJECT": grant["project_id"],
-            "DOGSTACK_WORKSPACE": grant["workspace_id"],
+            "RAGGLE_DSN": dsn, "RAGGLE_CONSUMER": "demo-portal", "RAGGLE_PURPOSE": "assist",
+            "RAGGLE_USER_ID": "demo-local", "RAGGLE_PROJECT": grant["project_id"],
+            "RAGGLE_WORKSPACE": grant["workspace_id"],
         },
     )
     async with asyncio.timeout(30), stdio_client(params) as (incoming, outgoing):

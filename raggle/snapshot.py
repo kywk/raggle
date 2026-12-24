@@ -6,7 +6,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-_SCHEMA = json.loads(files("dogstack").joinpath("snapshot-v3.schema.json").read_text(encoding="utf-8"))
+_SCHEMA = json.loads(files("raggle").joinpath("snapshot-v3.schema.json").read_text(encoding="utf-8"))
 _VALIDATOR = Draft202012Validator(_SCHEMA)
 _OPERATION_ID = Draft202012Validator(_SCHEMA["$defs"]["operation_id"])
 _ENTITY_KINDS = frozenset(_SCHEMA["$defs"]["entity_kind"]["enum"])

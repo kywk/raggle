@@ -3,7 +3,6 @@
 import hashlib
 import json
 import math
-import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from http.client import HTTPException
@@ -12,6 +11,8 @@ from urllib.request import Request, urlopen
 
 from psycopg import Connection
 from psycopg.rows import tuple_row
+
+from raggle.settings import setting
 
 
 class EmbeddingProvider(Protocol):
@@ -39,7 +40,7 @@ class OpenAIProvider:
 
     def embed(self, texts):
         headers = {"Content-Type": "application/json"}
-        if key := os.getenv("DOGSTACK_EMBED_API_KEY"):
+        if key := setting("EMBED_API_KEY"):
             headers["Authorization"] = f"Bearer {key}"
         body = json.dumps({"model": self.model, "input": list(texts)}).encode()
         request = Request(self.base_url.rstrip("/") + "/embeddings", body, headers)
@@ -51,9 +52,9 @@ class OpenAIProvider:
 
 
 def configured_provider() -> EmbeddingProvider | None:
-    if url := os.getenv("DOGSTACK_EMBED_BASE_URL"):
-        return OpenAIProvider(os.environ.get("DOGSTACK_EMBED_MODEL", ""),
-                              int(os.getenv("DOGSTACK_EMBED_DIMENSIONS", "0")), url)
+    if url := setting("EMBED_BASE_URL"):
+        return OpenAIProvider(setting("EMBED_MODEL", ""),
+                              int(setting("EMBED_DIMENSIONS", "0")), url)
     return None
 
 

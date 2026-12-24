@@ -7,28 +7,28 @@ from pathlib import Path
 
 import psycopg
 
-from dogstack.deployment import record_deployment
-from dogstack.snapshot import read_json
-from dogstack.store import import_snapshot, promote_snapshot
+from raggle.deployment import record_deployment
+from raggle.snapshot import read_json
+from raggle.store import import_snapshot, promote_snapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 API = FIXTURES / "demo-claims-api.snapshot.json"
 WEB = FIXTURES / "demo-policyholder-web.snapshot.json"
 READER_ENV = {
-    "DOGSTACK_CONSUMER": "demo-portal",
-    "DOGSTACK_PURPOSE": "assist",
-    "DOGSTACK_USER_ID": "demo-reader",
-    "DOGSTACK_PROJECT": "demo-project",
-    "DOGSTACK_WORKSPACE": "demo-workspace",
-    "DOGSTACK_TASK_ID": "demo-task",
+    "RAGGLE_CONSUMER": "demo-portal",
+    "RAGGLE_PURPOSE": "assist",
+    "RAGGLE_USER_ID": "demo-reader",
+    "RAGGLE_PROJECT": "demo-project",
+    "RAGGLE_WORKSPACE": "demo-workspace",
+    "RAGGLE_TASK_ID": "demo-task",
 }
 
 
 def run_cli(dsn, *args, reader=None, exit_code=0):
-    env = {key: value for key, value in os.environ.items() if not key.startswith("DOGSTACK_")}
-    env.update(reader or {}, DOGSTACK_DSN=dsn)
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("RAGGLE_", "DOGSTACK_"))}
+    env.update(reader or {}, RAGGLE_DSN=dsn)
     result = subprocess.run(
-        [sys.executable, "-m", "dogstack", *args], env=env, capture_output=True,
+        [sys.executable, "-m", "raggle", *args], env=env, capture_output=True,
         text=True, encoding="utf-8", timeout=30,
     )
     assert result.returncode == exit_code, result.stderr

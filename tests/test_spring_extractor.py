@@ -3,7 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from dogstack.snapshot import read_json, validate_snapshot
+from raggle.snapshot import read_json, validate_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures" / "spring"

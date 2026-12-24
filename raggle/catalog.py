@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 from psycopg import Connection
 from psycopg.rows import tuple_row
 
-from dogstack.access import ReaderIdentity, ReadScope, authorized_read
-from dogstack.store import SnapshotRef
+from raggle.access import ReaderIdentity, ReadScope, authorized_read
+from raggle.store import SnapshotRef
 
 
 def _read_releases(scope: ReadScope) -> list[tuple]:

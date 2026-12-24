@@ -1,10 +1,10 @@
 # Nuxt 擷取器
 
-從指定 Git commit 的 Nuxt 頁面產生 Dogstack 快照 v2。使用 Node.js 20+、Vue SFC parser 和 Babel parser 讀取 JavaScript 與 TypeScript。服務 CI 須先 checkout 要擷取的 commit，再把對應 SHA 傳給擷取器。
+從指定 Git commit 的 Nuxt 頁面產生 Raggle 快照 v2。使用 Node.js 20+、Vue SFC parser 和 Babel parser 讀取 JavaScript 與 TypeScript。服務 CI 須先 checkout 要擷取的 commit，再把對應 SHA 傳給擷取器。
 
 ## 執行
 
-在 Dogstack repo 根目錄以合成資料重播。
+在 Raggle repo 根目錄以合成資料重播。
 
 ```sh
 npm ci --prefix extractors/nuxt

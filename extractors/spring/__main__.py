@@ -1,11 +1,11 @@
-"""Emit a validated Dogstack snapshot from OpenAPI JSON and Spring sources."""
+"""Emit a validated Raggle snapshot from OpenAPI JSON and Spring sources."""
 
 import argparse
 import hashlib
 import json
 from pathlib import Path
 
-from dogstack.snapshot import read_json, validate_snapshot
+from raggle.snapshot import read_json, validate_snapshot
 
 from .calls import trace_calls
 from .supplies import supplies
@@ -206,7 +206,7 @@ def main() -> None:
     parser.add_argument("--openapi", type=Path, required=True, help="相對於 repo 根目錄的 OpenAPI JSON 路徑")
     parser.add_argument("--java-root", type=Path, default=Path("src/main/java"), help="相對於 repo 根目錄的 Java 原始碼目錄")
     parser.add_argument("--config", type=Path, help="標註與人工覆寫設定的 JSON 路徑")
-    parser.add_argument("--service", required=True, help="Dogstack 服務識別")
+    parser.add_argument("--service", required=True, help="Raggle 服務識別")
     parser.add_argument("--repo", required=True, help="來源 repo 識別")
     parser.add_argument("--commit", required=True, help="目前檢出的完整 Git commit SHA")
     args = parser.parse_args()

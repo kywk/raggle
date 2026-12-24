@@ -1,6 +1,6 @@
 # 產生與驗證服務快照
 
-服務 CI 在固定的 Git commit 執行擷取器，產生 UTF-8 JSON。填入 `schema_version: 3`、服務識別 `service`、來源 `repo`、完整 `commit`、擷取器名稱與版本 `extractor`，以及擷取設定的 SHA-256 摘要 `config_digest`。服務與快照由這些頂層欄位識別，部署紀錄由部署流程提供。[快照 JSON Schema](../../dogstack/snapshot-v3.schema.json)
+服務 CI 在固定的 Git commit 執行擷取器，產生 UTF-8 JSON。填入 `schema_version: 3`、服務識別 `service`、來源 `repo`、完整 `commit`、擷取器名稱與版本 `extractor`，以及擷取設定的 SHA-256 摘要 `config_digest`。服務與快照由這些頂層欄位識別，部署紀錄由部署流程提供。[快照 JSON Schema](../../raggle/snapshot-v3.schema.json)
 
 `entities`、`relations`、`evidence` 和 `coverage_gaps` 可使用空陣列。每筆實體、關聯與覆蓋缺口透過 `evidence_ids` 引用本快照的證據，證據附來源檔案、擷取方法，以及從 1 起算的行號或程式符號。`coverage_gaps` 的 `scope` 可指向本快照內的實體，省略時代表整份快照。
 
@@ -26,7 +26,7 @@
 ```python
 from pathlib import Path
 
-from dogstack.snapshot import read_json, validate_snapshot
+from raggle.snapshot import read_json, validate_snapshot
 
 validate_snapshot(read_json(Path("fixtures/demo-policyholder-web.snapshot.json")))
 ```
@@ -37,11 +37,11 @@ Spring 服務的執行方式、標註設定與人工覆寫範例見[Spring 參�
 
 ## 從固定 checkout 分析
 
-在 Dogstack 原始碼根目錄執行。Nuxt 先依鎖定檔還原 Node 模組。設定預設依序找服務的 `.dogstack/config.json`、`config.json`，或用 `--config` 指定。Spring 依 OpenAPI 和 Java 目錄辨識，可用 `--openapi`、`--java-root` 改相對路徑。Nuxt 依設定檔名或 pages 目錄辨識。
+在 Raggle 原始碼根目錄執行。Nuxt 先依鎖定檔還原 Node 模組。設定預設依序找服務的 `.dogstack/config.json`、`config.json`，或用 `--config` 指定。Spring 依 OpenAPI 和 Java 目錄辨識，可用 `--openapi`、`--java-root` 改相對路徑。Nuxt 依設定檔名或 pages 目錄辨識。
 
 ```sh
-uv run dogstack analyze --root fixtures/nuxt --commit 1111111111111111111111111111111111111111
-uv run dogstack analyze --root fixtures/spring --service demo-widgets --repo https://example.invalid/demo-widgets --commit 4444444444444444444444444444444444444444
+uv run raggle analyze --root fixtures/nuxt --commit 1111111111111111111111111111111111111111
+uv run raggle analyze --root fixtures/spring --service demo-widgets --repo https://example.invalid/demo-widgets --commit 4444444444444444444444444444444444444444
 ```
 
 stdout 為可匯入的 v3 JSON，stderr 報告覆蓋缺口與符號層是否可用。v2 須重新擷取。符號另填 language、symbol_kind、signature、file、range（起訖行陣列）。invokes 連接本專案符號，imports 限模組。呼叫圖供應者另案實作。
@@ -52,6 +52,6 @@ Spring 設定可加 `"supplies": [{"field":"demo-widgets:POST /demo/widgets/sear
 
 實體用 `field_sources` 對應欄位名稱與來源，供給關聯用 `origin`。維護者宣告優先，其次為已審核、擷取、AI 提案。省略實體來源的既有自訂擷取器欄位以 extracted 存入。明確宣告空陣列仍有效。未判定受眾、缺描述、缺同義詞、未對應到 Java 操作的保守 write 可提案。未審核的受眾與必要角色視為空陣列，效果視為 write，供給不生效。
 
-服務的 `.dogstack/metadata.yaml` 使用 YAML 1.2 的 JSON 子集（UTF-8，雙引號鍵，不支援縮排式 YAML）。依 [schema](../../dogstack/metadata.schema.json) 填 entries。每項包括實體 kind、id、field、value、status、file、line；supplies 使用目標 operation 的 id、param 參數名稱及來源 schema_field ID 作 value。檔案必須在服務目錄內，行號從 1 開始。相同實體欄位及參數不得重複。
+服務的 `.dogstack/metadata.yaml` 使用 YAML 1.2 的 JSON 子集（UTF-8，雙引號鍵，不支援縮排式 YAML）。依 [schema](../../raggle/metadata.schema.json) 填 entries。每項包括實體 kind、id、field、value、status、file、line；supplies 使用目標 operation 的 id、param 參數名稱及來源 schema_field ID 作 value。檔案必須在服務目錄內，行號從 1 開始。相同實體欄位及參數不得重複。
 
-使用 [快照 skill](../../skills/dogstack-snapshot/SKILL.md) 產生提案，再以 `analyze --enrich proposals.json` 寫入。省略檔名時從 stdin 讀入。此命令只接收 ai_proposed，拒絕覆寫 reviewed，驗證通過後才更新覆蓋檔。一般 CI 不使用 --enrich。MR 審核後，維護者將同意的項目改為 reviewed，再用新 commit 產生快照。
+使用 [快照 skill](../../skills/raggle-snapshot/SKILL.md) 產生提案，再以 `analyze --enrich proposals.json` 寫入。省略檔名時從 stdin 讀入。此命令只接收 ai_proposed，拒絕覆寫 reviewed，驗證通過後才更新覆蓋檔。一般 CI 不使用 --enrich。MR 審核後，維護者將同意的項目改為 reviewed，再用新 commit 產生快照。

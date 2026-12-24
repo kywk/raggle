@@ -5,13 +5,13 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from dogstack.snapshot import ContractError, read_json, validate_snapshot
+from raggle.snapshot import ContractError, read_json, validate_snapshot
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 def test_packaged_schema_is_valid():
-    schema = files("dogstack").joinpath("snapshot-v3.schema.json")
+    schema = files("raggle").joinpath("snapshot-v3.schema.json")
     Draft202012Validator.check_schema(json.loads(schema.read_text(encoding="utf-8")))
 
 

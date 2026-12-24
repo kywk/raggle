@@ -4,16 +4,16 @@
 
 ## 準備
 
-從專案根目錄執行。使用 Python 3.12+、uv、Node.js 20+ 與 PostgreSQL 16+。測試叢集須提供 `pg_trgm` 及 `pgvector`。由本機或 CI 設定 `DOGSTACK_TEST_DSN`，連線至有權建立拋棄式資料庫、角色及切換 session authorization 的測試管理角色。fixture 會依版本套用 `db/migrations/` 的 Flyway SQL，並清理測試資料庫與角色。
+從專案根目錄執行。使用 Python 3.12+、uv、Node.js 20+ 與 PostgreSQL 16+。測試叢集須提供 `pg_trgm` 及 `pgvector`。由本機或 CI 設定 `RAGGLE_TEST_DSN`，連線至有權建立拋棄式資料庫、角色及切換 session authorization 的測試管理角色。fixture 會依版本套用 `db/migrations/` 的 Flyway SQL，並清理測試資料庫與角色。
 
 ```sh
 uv sync --locked
 npm ci --prefix extractors/nuxt
-: "${DOGSTACK_TEST_DSN:?請設定 PostgreSQL 測試管理連線}"
+: "${RAGGLE_TEST_DSN:?請設定 PostgreSQL 測試管理連線}"
 uv run --locked pytest tests extractors
 ```
 
-平行作業可設定 `DOGSTACK_TEST_DB_PREFIX`，讓拋棄式資料庫與角色使用各自的前綴。pytest 的預設收集範圍也涵蓋 `tests/` 與 `extractors/`。將重播產物和私有測試設定放在 `local/` 或 `.local/`。
+平行作業可設定 `RAGGLE_TEST_DB_PREFIX`，讓拋棄式資料庫與角色使用各自的前綴。pytest 的預設收集範圍也涵蓋 `tests/` 與 `extractors/`。將重播產物和私有測試設定放在 `local/` 或 `.local/`。
 
 ## 依情境重播
 
@@ -38,10 +38,10 @@ uv run --locked pytest tests extractors
 
 ## DR-A13 真實模型離線評估
 
-設定 `DOGSTACK_TEST_DSN` 與指向本機 Ollama 的 `DOGSTACK_EMBED_BASE_URL`，確認模型已載入後執行：
+設定 `RAGGLE_TEST_DSN` 與指向本機 Ollama 的 `RAGGLE_EMBED_BASE_URL`，確認模型已載入後執行：
 
 ```sh
-DOGSTACK_EMBED_MODEL=bge-m3 DOGSTACK_EMBED_DIMENSIONS=1024 DOGSTACK_EVAL_REAL=1 \
+RAGGLE_EMBED_MODEL=bge-m3 RAGGLE_EMBED_DIMENSIONS=1024 RAGGLE_EVAL_REAL=1 \
   uv run --locked pytest -vs tests/test_search.py -k dr_a13
 ```
 
@@ -67,10 +67,10 @@ DOGSTACK_EMBED_MODEL=bge-m3 DOGSTACK_EMBED_DIMENSIONS=1024 DOGSTACK_EVAL_REAL=1 
 uv run --frozen pytest -vs tests/test_gitlab_ci.py
 ```
 
-測試在 `fixtures/spring` 執行[範本](../ci/gitlab/dogstack.gitlab-ci.yml)的 shell 區塊，使用拋棄式服務 CI 角色，直接核對正式化與向量表。MR 應印出 `released=False vectors=0`，合併產生新 SHA 與快轉沿用原 SHA 兩種 push 都應為 `released=True`，向量筆數等於快照實體數。這是本機 job 重播，未執行 GitLab 排程器。
+測試在 `fixtures/spring` 執行[範本](../ci/gitlab/raggle.gitlab-ci.yml)的 shell 區塊，使用拋棄式服務 CI 角色，直接核對正式化與向量表。MR 應印出 `released=False vectors=0`，合併產生新 SHA 與快轉沿用原 SHA 兩種 push 都應為 `released=True`，向量筆數等於快照實體數。這是本機 job 重播，未執行 GitLab 排程器。
 
-服務端以固定版本 include 範本，在有 `test` 階段、已準備好 Dogstack 原始碼、CLI、Python 與擷取器依賴的 runner 執行。只將該服務的 `DOGSTACK_DSN` 提供給受信任的 pipeline，設定 `DOGSTACK_SERVICE`，Nuxt 設定的服務 ID 須一致。限定同專案 MR，預設分支禁止直接推送。合併後以實際 SHA 再匯入，確認供應方設定後執行 `promote`、`embed`。一般 CI 不執行 `analyze --enrich` 或產生 LLM 提案。
+服務端以固定版本 include 範本，在有 `test` 階段、已準備好 Raggle 原始碼、CLI、Python 與擷取器依賴的 runner 執行。只將該服務的 `RAGGLE_DSN` 提供給受信任的 pipeline，設定 `RAGGLE_SERVICE`，Nuxt 設定的服務 ID 須一致。限定同專案 MR，預設分支禁止直接推送。合併後以實際 SHA 再匯入，確認供應方設定後執行 `promote`、`embed`。一般 CI 不執行 `analyze --enrich` 或產生 LLM 提案。
 
-預設使用 [OpenAI-compatible 供應方](../docs/guides/cli.md#匯入後補算向量)。在 CI 設定 `DOGSTACK_EMBED_BASE_URL`、`DOGSTACK_EMBED_MODEL`、`DOGSTACK_EMBED_DIMENSIONS`，需要授權時再提供 `DOGSTACK_EMBED_API_KEY`。前三項任一缺漏或為空時，push job 在正式化前明確失敗，匯入的新快照保留為預覽。若正式化後補算失敗，job 失敗，修正後可重跑同一 SHA。
+預設使用 [OpenAI-compatible 供應方](../docs/guides/cli.md#匯入後補算向量)。在 CI 設定 `RAGGLE_EMBED_BASE_URL`、`RAGGLE_EMBED_MODEL`、`RAGGLE_EMBED_DIMENSIONS`，需要授權時再提供 `RAGGLE_EMBED_API_KEY`。前三項任一缺漏或為空時，push job 在正式化前明確失敗，匯入的新快照保留為預覽。若正式化後補算失敗，job 失敗，修正後可重跑同一 SHA。
 
-合成測試先確認缺少設定的 push 回傳非零且 `released=False vectors=0`，再以本機 HTTP 模擬端點重送，預期 `model=demo-vector`。快轉案例才明確設定 `DOGSTACK_EMBED_FAKE=1` 啟用 `--fake`，預期 `model=fake`。正式部署請勿啟用此測試選項。
+合成測試先確認缺少設定的 push 回傳非零且 `released=False vectors=0`，再以本機 HTTP 模擬端點重送，預期 `model=demo-vector`。快轉案例才明確設定 `RAGGLE_EMBED_FAKE=1` 啟用 `--fake`，預期 `model=fake`。正式部署請勿啟用此測試選項。
