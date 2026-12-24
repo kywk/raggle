@@ -95,3 +95,8 @@ uv run --locked raggle export-catalog
 `RAGGLE_EMBED_MODEL`、`RAGGLE_EMBED_DIMENSIONS`（模型輸出維度 1–2000），
 需要授權時由環境提供 `RAGGLE_EMBED_API_KEY`。模型名稱須唯一識別版本及維度。
 合成測試可加 `--fake`。輸出的 computed 與 reused 分別是新計算與沿用筆數。
+
+若長描述或冷啟動使補算逾時，可在執行 `raggle embed` 時設定
+`RAGGLE_EMBED_BATCH_TIMEOUT=240`（每次 HTTP 連線及讀取的逾時秒數，整數 1–3600，
+預設 10）。也可調小 `--batch-size`。搜尋仍使用 10 秒，供應方失效時可降級。
+調整逾時不會提高模型的輸入上限。長描述需另核對服務的上下文容量及截斷行為。

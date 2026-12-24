@@ -171,12 +171,26 @@ class IntentProvider(FakeProvider):
         return super().embed(intents)
 
 
+def test_batch_timeout_is_independent_of_query_timeout(monkeypatch):
+    monkeypatch.setenv("RAGGLE_EMBED_BASE_URL", "http://localhost/v1")
+    monkeypatch.delenv("RAGGLE_EMBED_BATCH_TIMEOUT", raising=False)
+    assert configured_provider(batch=True).timeout == 10
+    monkeypatch.setenv("RAGGLE_EMBED_BATCH_TIMEOUT", "240")
+    assert configured_provider(batch=True).timeout == 240
+    for invalid in ("0", "-1", "3601", "nan", ""):
+        monkeypatch.setenv("RAGGLE_EMBED_BATCH_TIMEOUT", invalid)
+        with pytest.raises(ValueError):
+            configured_provider(batch=True)
+        assert configured_provider().timeout == 10
+
+
 def test_dr_a13_paraphrases_and_a8(db_dsn, search_data):
     connection, refs = search_data
-    provider = configured_provider() if os.getenv("RAGGLE_EVAL_REAL") == "1" else IntentProvider()
+    real = os.getenv("RAGGLE_EVAL_REAL") == "1"
+    provider = configured_provider() if real else IntentProvider()
     assert provider is not None
     with psycopg.connect(db_dsn) as admin:
-        embed_snapshot(admin, WEB, refs[WEB].commit, provider)
+        embed_snapshot(admin, WEB, refs[WEB].commit, configured_provider(batch=True) if real else provider)
 
     def scores(cases, mode):
         top1 = top5 = 0
