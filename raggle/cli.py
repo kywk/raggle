@@ -67,7 +67,7 @@ def _reader(args: argparse.Namespace) -> ReaderIdentity:
 
 
 def _embed(connection, args):
-    provider = FakeProvider() if args.fake else configured_provider()
+    provider = FakeProvider() if args.fake else configured_provider(batch=True)
     if provider is None:
         raise ValueError("configure RAGGLE_EMBED_BASE_URL, MODEL and DIMENSIONS or use --fake")
     return embed_snapshot(connection, args.service, args.commit, provider, args.batch_size)

@@ -37,6 +37,7 @@ class OpenAIProvider:
     model: str
     dimensions: int
     base_url: str
+    timeout: int = 10
 
     def embed(self, texts):
         headers = {"Content-Type": "application/json"}
@@ -44,17 +45,21 @@ class OpenAIProvider:
             headers["Authorization"] = f"Bearer {key}"
         body = json.dumps({"model": self.model, "input": list(texts)}).encode()
         request = Request(self.base_url.rstrip("/") + "/embeddings", body, headers)
-        with urlopen(request, timeout=10) as response:
+        with urlopen(request, timeout=self.timeout) as response:
             rows = sorted(json.load(response)["data"], key=lambda row: row["index"])
         if [row["index"] for row in rows] != list(range(len(texts))):
             raise ValueError("invalid embedding indices")
         return [row["embedding"] for row in rows]
 
 
-def configured_provider() -> EmbeddingProvider | None:
+def configured_provider(*, batch: bool = False) -> OpenAIProvider | None:
     if url := setting("EMBED_BASE_URL"):
+        # Slow backfills must not extend the interactive search timeout.
+        timeout = int(setting("EMBED_BATCH_TIMEOUT", "10")) if batch else 10
+        if not 1 <= timeout <= 3600:
+            raise ValueError("RAGGLE_EMBED_BATCH_TIMEOUT must be 1..3600 seconds")
         return OpenAIProvider(setting("EMBED_MODEL", ""),
-                              int(setting("EMBED_DIMENSIONS", "0")), url)
+                              int(setting("EMBED_DIMENSIONS", "0")), url, timeout)
     return None
 
 

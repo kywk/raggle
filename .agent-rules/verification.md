@@ -74,3 +74,34 @@ uv run --frozen pytest -vs tests/test_gitlab_ci.py
 預設使用 [OpenAI-compatible 供應方](../docs/guides/cli.md#匯入後補算向量)。在 CI 設定 `RAGGLE_EMBED_BASE_URL`、`RAGGLE_EMBED_MODEL`、`RAGGLE_EMBED_DIMENSIONS`，需要授權時再提供 `RAGGLE_EMBED_API_KEY`。前三項任一缺漏或為空時，push job 在正式化前明確失敗，匯入的新快照保留為預覽。若正式化後補算失敗，job 失敗，修正後可重跑同一 SHA。
 
 合成測試先確認缺少設定的 push 回傳非零且 `released=False vectors=0`，再以本機 HTTP 模擬端點重送，預期 `model=demo-vector`。快轉案例才明確設定 `RAGGLE_EMBED_FAKE=1` 啟用 `--fake`，預期 `model=fake`。正式部署請勿啟用此測試選項。
+
+## 部署讀者與版本切換重播
+
+完成上方準備後，以安裝 CLI 的虛擬環境執行。第一輪使用合成快照，不需模型。
+第二輪需確認端點指向本機 Ollama 且已載入 bge-m3。缺少測試資料庫時 pytest
+會略過，驗收必須確認第二輪兩項皆通過，且服務紀錄有實際請求。
+
+```sh
+: "${RAGGLE_TEST_DSN:?請指定隔離測試庫}"
+uv run --locked pytest -q tests/test_cli.py -k installed_reader
+: "${RAGGLE_EMBED_BASE_URL:?請指定本機向量服務的 /v1 端點}"
+RAGGLE_EVAL_REAL=1 RAGGLE_EMBED_MODEL=bge-m3 RAGGLE_EMBED_DIMENSIONS=1024 \
+  RAGGLE_EMBED_BATCH_TIMEOUT=240 uv run --locked pytest -vs \
+  tests/test_cli.py tests/test_search.py -k 'installed_reader or dr_a13'
+```
+
+測試從 checkout 以外的目錄啟動，PATH 限於 Python 所在的 bin 目錄。
+CI 登入角色補算後，以獨立讀者確認同筆命中含 lexical 與 semantic。
+移除向量設定時須回報 lexical_only。換版後最新結果須帶新 commit 與內容摘要，
+固定舊版 lexical 仍能重播。錯讀者、專案、工作區、用途及撤權後皆不得命中。
+
+部署端另以實際宿主身分驗證，測試用 PATH 無法證明服務管理器的設定。
+
+1. 在啟動環境執行 `command -v raggle`，核對入口使用的 Python 與
+   `python -c 'import raggle; print(raggle.__file__)'`。只記錄路徑，勿輸出 DSN。
+2. 比對核准目錄 digest 與每個來源的服務、commit、內容摘要。擷取時 repo 亦在
+   摘要內，換遠端別名時應確認實際 URL。大量匯入後先由管理者更新資料表統計。
+3. 以查詢用途重播 hybrid、固定 lexical、find response_path 與 graph supplies。
+   推斷關聯不代表可執行。實際停止隔離向量服務，核對降級與命中來源。
+4. 保留舊目錄，切換其中一個服務的正式快照。消費端對混合新舊命中、缺來源或
+   摘要不符應整批拒收。撤銷查詢用途後再測，目錄用途不得替代查詢授權。
