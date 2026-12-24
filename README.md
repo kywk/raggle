@@ -58,3 +58,7 @@ uv run pytest tests/test_migrations.py
 Raggle 擁有知識模型、匯入、存取控管、查詢與目錄包匯出。各產品擁有自己的業務流程、終端使用者身分與角色、目錄包審核。各服務擁有自己的擷取設定。知識可見不等於可呼叫：呼叫 API 的權限永遠由各後端決定。
 
 公開範例只用合成服務與資料；真實服務名稱、路由、快照與試點結果留在部署端或 `local/`。
+
+## 授權
+
+Copyright 2026 yu-zhi.chen。以 [Apache License 2.0](LICENSE) 授權，散布時請保留 [NOTICE](NOTICE)。
