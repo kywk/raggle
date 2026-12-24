@@ -5,7 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from raggle.codegraph import codegraph
 from raggle.metadata import apply_metadata
+from raggle.symbols import SymbolProvider, add_symbols
 
 EXTRACTORS = Path(__file__).resolve().parents[1] / "extractors"
 
@@ -31,10 +33,12 @@ def _extract(root, config, commit, service, repo, openapi, java_root):
 
 
 def analyze(*, root: Path, commit: str, config=None, service=None, repo=None,
-            openapi="openapi.json", java_root="src/main/java", proposals=None):
+            openapi="openapi.json", java_root="src/main/java", proposals=None,
+            symbols: SymbolProvider | None = codegraph):
     root = root.resolve()
     if config is None:
         config = next((p for p in (root / ".dogstack/config.json", root / "config.json") if p.is_file()), None)
     snapshot = _extract(root, config and config.resolve(), commit, service, repo, openapi, java_root)
+    add_symbols(snapshot, root, symbols)
     apply_metadata(snapshot, root, proposals)
     return snapshot

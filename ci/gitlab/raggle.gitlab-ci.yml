@@ -1,5 +1,6 @@
 # Include from a trusted service pipeline with a test stage and a pinned runner
 # containing the Raggle source checkout, CLI and reference extractor dependencies.
+# A pinned CodeGraph on PATH adds the symbol layer. It needs a glibc image.
 # Bind RAGGLE_DSN to this service's CI login. Set RAGGLE_SERVICE to its ID
 # (also in the Nuxt config). Protect the default branch against direct pushes.
 # Push jobs require OpenAI-compatible embedding settings (RAGGLE_EMBED_API_KEY

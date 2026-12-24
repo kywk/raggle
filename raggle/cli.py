@@ -13,9 +13,11 @@ from psycopg import connect
 from raggle.access import ReaderIdentity
 from raggle.analyze import analyze
 from raggle.catalog import export_catalog
+from raggle.codegraph import codegraph
 from raggle.deployment import resolve_deployment
 from raggle.embeddings import FakeProvider, configured_provider, embed_snapshot
 from raggle.graph import graph
+from raggle.prune import prune_symbols
 from raggle.read import get
 from raggle.search import find, search
 from raggle.settings import setting
@@ -121,6 +123,11 @@ def _export_catalog(connection, args):
     return export_catalog(connection, _reader(args))
 
 
+def _prune(connection, args):
+    pruned = prune_symbols(connection, args.service, dry_run=args.dry_run)
+    return {"status": "complete", "dry_run": args.dry_run, "snapshots": pruned}
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="raggle", description="Query and publish Raggle knowledge")
     parser.add_argument("--dsn", default=setting("DSN"), help="Defaults to RAGGLE_DSN")
@@ -135,6 +142,8 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--enrich", nargs="?", const="-", metavar="FILE",
                          help="Validate local AI proposals from FILE or stdin and update metadata.yaml")
     command.add_argument("--java-root", default="src/main/java")
+    command.add_argument("--symbols", choices=("codegraph", "none"), default="codegraph",
+                         help="Call graph provider. Without one the snapshot reports a coverage gap")
     reader = _reader_options()
 
     command = commands.add_parser("search", parents=[reader], help="Search visible entities")
@@ -201,6 +210,11 @@ def build_parser() -> argparse.ArgumentParser:
     command.add_argument("--commit", required=True)
     command.set_defaults(run=_promote_snapshot)
 
+    command = commands.add_parser("prune", help="Clear symbols of superseded releases as the database owner")
+    command.add_argument("--service", help="Defaults to every service")
+    command.add_argument("--dry-run", action="store_true", help="Report what would be cleared")
+    command.set_defaults(run=_prune)
+
     command = commands.add_parser("export-catalog", parents=[reader], help="Export the consumer's catalog bundle")
     command.set_defaults(run=_export_catalog)
     return parser
@@ -222,8 +236,10 @@ def main(argv: list[str] | None = None) -> int:
             result = analyze(
                 proposals=proposals, root=args.root, commit=args.commit, config=args.config,
                 service=args.service, repo=args.repo, openapi=args.openapi, java_root=args.java_root,
+                symbols=codegraph if args.symbols == "codegraph" else None,
             )
-            print(json.dumps({"coverage_gaps": result["coverage_gaps"], "symbol_coverage": False},
+            covered = all(gap["kind"] != "symbols_unavailable" for gap in result["coverage_gaps"])
+            print(json.dumps({"coverage_gaps": result["coverage_gaps"], "symbol_coverage": covered},
                              ensure_ascii=False), file=sys.stderr)
         else:
             with connect(args.dsn) as connection:

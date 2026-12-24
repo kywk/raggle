@@ -24,9 +24,9 @@
 
 P2b 可在 P1a 完成後與 P1b～P1e 平行。P4a 與 P4b 可平行。保戶智能客服（customer-assistant）首個整合需要 DR-16、17、18、20、22、23、24；DR-19、25、26 平行進行、不阻擋該專案。P3 由各 repo 依自身任務表執行，本 repo 只負責提供穩定 client library 與遷移說明。
 
-## 現況（2026-12-18）
+## 現況（2026-12-24）
 
-- P1～P4、P5a 完成（DR-01～DR-24）。P5b（DR-25、DR-26）等 CodeGraph 授權與 CI 可安裝性確認，未開工，也不阻擋智能客服。
+- P1～P5b 完成（DR-01～DR-26）。P5b 於 2026-12-24 取得 CodeGraph 授權後完成。
 - 智能客服首個整合已用到 DR-16、17、18、20、22、23、24：以 `cp-assistant` 的 `assistant.catalog` 匯出目錄包、`assistant.planning` 供規劃查詢；embedding 為 Ollama `bge-m3`（1024 維）。
 - 跨 repo 交接以 CP 後端 `docs/cowyao/handoff.md` 為準。
 

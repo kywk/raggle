@@ -45,10 +45,11 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
         ref = results[0]["snapshot"]
         assert (ref["service"], ref["commit"]) == (fixture["service"], commit)
         with psycopg.connect(db_dsn) as admin:
-            released, vectors = admin.execute(
+            released, vectors, entities = admin.execute(
                 """SELECT EXISTS (SELECT FROM snapshot_release WHERE snapshot_id = %s),
-                          (SELECT count(*) FROM entity_embedding WHERE snapshot_id = %s)""",
-                (ref["snapshot_id"], ref["snapshot_id"]),
+                          (SELECT count(*) FROM entity_embedding WHERE snapshot_id = %s),
+                          (SELECT count(*) FROM entity WHERE snapshot_id = %s)""",
+                (ref["snapshot_id"],) * 3,
             ).fetchone()
         print(f"{source} {commit[:8]} released={released} vectors={vectors}")
         if not settings:
@@ -58,7 +59,7 @@ def test_dr_a21_gitlab_preview_and_release(db_dsn, role_dsn):
             assert released and promoted == imported
             assert embedded["model"] == settings.get("RAGGLE_EMBED_MODEL", "fake")
             print(f"model={embedded['model']}")
-            assert vectors == len(fixture["entities"]) > 0
+            assert vectors == entities >= len(fixture["entities"]) > 0
             assert embedded["computed"] + embedded["reused"] == vectors
 
     class Embeddings(BaseHTTPRequestHandler):

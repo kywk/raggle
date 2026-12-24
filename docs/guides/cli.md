@@ -87,6 +87,19 @@ uv run --locked raggle export-catalog
 
 每跳查看 `paths[].relations[]` 的 `source.snapshot`、`target.snapshot` 和 `evidence`。供給證據的 `method` 可為 `declared` 或 `inferred`。以同一消費系統匯出目錄包，確認只有宣告或已確認的供給可用於 `user_select:`。
 
+## 清除舊版符號
+
+符號層級占快照的大部分空間。`prune` 清除已被取代的正式快照的符號與其關聯、證據。預覽快照、各服務最新正式快照及部署紀錄引用過的 commit 會保留。功能、操作、欄位及其關聯不受影響。
+
+```sh
+uv run --locked raggle prune --dry-run
+uv run --locked raggle prune --service demo-claims-api
+```
+
+須以資料表擁有者的連線執行，服務 CI 與讀者身分會回 `permission_denied`。先用 `--dry-run` 核對清單，清除後無法復原，重送同一份快照也不會補回。每個快照各用一個交易，期間會短暫暫停寫入部署與正式化紀錄。請先登記部署，再清除。
+
+清除後的快照留有 `symbols_pruned` 缺口。查詢需要符號的關聯時，`graph` 回 `partial_coverage`，`stop_reason` 為 `symbols_pruned`。`get --kind symbol` 仍回 `no_version`。
+
 ## 匯入後補算向量
 
 測試叢集可用 `pgvector/pgvector:pg16`，V7 要求 vector 擴充套件至少 0.8。

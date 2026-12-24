@@ -32,7 +32,8 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 
 > 進度（2026-12-16）：DR-16、DR-17、DR-18、DR-20、DR-22、DR-23 完成並合併（全套 52 passed）；DR-A13 真實模型（bge-m3）離線報告待補。
 > 進度（2026-12-16 Wave 2）：DR-19、DR-21、DR-24 完成並合併（全套 55 passed，含 DR-A17、DR-A21）。
-> 進度（2026-12-18）：DR-A13 真實模型（Ollama `bge-m3`，1024 維）離線評估完成：Top-1 87.5%、Top-5 100%，達門檻（[驗收命令](../../.agent-rules/verification.md#dr-a13-真實模型離線評估)）。智能客服（cowyao）已消費 DR-16～24 的成果。DR-25、DR-26 仍等 CodeGraph 授權與 CI 可安裝性確認，尚未開工。
+> 進度（2026-12-18）：DR-A13 真實模型（Ollama `bge-m3`，1024 維）離線評估完成：Top-1 87.5%、Top-5 100%，達門檻（[驗收命令](../../.agent-rules/verification.md#dr-a13-真實模型離線評估)）。智能客服（cowyao）已消費 DR-16～24 的成果。
+> 進度（2026-12-24）：使用者授權使用 CodeGraph，DR-25、DR-26 完成（全套 67 passed，含 DR-A22、DR-A23）。CodeGraph 1.6.7 為 MIT 授權，可在 Debian 系容器安裝執行，Alpine 不行。新增遷移 V11。
 
 | 任務 | 內容 | 前置 | 完成條件 |
 |---|---|---|---|
@@ -63,7 +64,7 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 ## 待部署端決定
 
 - 正式 PostgreSQL 與 Flyway 執行位置、CI 寫入 role 的發放方式。
-- CodeGraph（npm 套件）的授權條款與 CI runner 可否安裝（阻擋 DR-25、DR-26；使用者尚未授權）。
+- 正式 CI runner 須使用 glibc 映像並固定 CodeGraph 版本，amd64 尚未實測。`prune` 的執行身分與排程也待決定。
 - 正式環境的 embedding 端點與 pgvector ≥ 0.8 可用性（本機以 Ollama `bge-m3`、1024 維評估與運行；本庫只綁定 OpenAI-compatible 介面與設定）。
 - 資料集負責人、消費系統綁定與受眾上限的正式設定與審核者（含 `cp-assistant` 的 `assistant.catalog`、`assistant.planning` 授權）。
 

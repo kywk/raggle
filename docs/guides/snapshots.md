@@ -44,7 +44,26 @@ uv run raggle analyze --root fixtures/nuxt --commit 1111111111111111111111111111
 uv run raggle analyze --root fixtures/spring --service demo-widgets --repo https://example.invalid/demo-widgets --commit 4444444444444444444444444444444444444444
 ```
 
-stdout 為可匯入的 v3 JSON，stderr 報告覆蓋缺口與符號層是否可用。v2 須重新擷取。符號另填 language、symbol_kind、signature、file、range（起訖行陣列）。invokes 連接本專案符號，imports 限模組。呼叫圖供應者另案實作。
+stdout 為可匯入的 v3 JSON，stderr 報告覆蓋缺口與符號層是否可用。v2 須重新擷取。符號另填 language、symbol_kind、signature、file、range（起訖行陣列）。invokes 連接本專案符號，imports 限模組。
+
+### 符號層級
+
+`analyze` 預設以 [CodeGraph](https://www.npmjs.com/package/@colbymchenry/codegraph) 補上符號、`invokes`、`imports` 與擷取器未找到的 `implements`。先安裝指令，正式 CI 請固定版本：
+
+```sh
+npm install --global @colbymchenry/codegraph@1.6.7
+```
+
+CodeGraph 採 MIT 授權。1.6.7 已在 macOS 與 Debian 系 Linux 容器（arm64）驗證。Alpine（musl）可以安裝但無法執行，runner 請用 glibc 映像。
+
+- 索引建在暫存副本中，結束後刪除，不寫入服務 repo。只複製 Git 未忽略的原始碼與 `tsconfig`、`package.json` 等設定。執行時關閉 CodeGraph 的使用統計。
+- 找不到指令、執行失敗或以 `--symbols none` 停用時，快照仍會產出，並記錄 `symbols_unavailable` 缺口。CI 可檢查 stderr 的 `symbol_coverage`。
+- 供應者名稱與版本會納入 `config_digest`。已匯入的 commit 若以不同供應者重新分析，內容會不同，匯入時回報衝突。
+- 符號的受眾取所有可到達它的操作或頁面的交集，類別與模組取其成員的交集。沒有入口到達的符號受眾為空，查詢時不會出現。要公開時，以 `.dogstack/metadata.yaml` 宣告並審核。
+- 證據方法為 `codegraph`。介面到實作等推論出的呼叫標為 `codegraph-inferred`。以名稱相近猜測的結果不收錄。
+- 同一行會落在模組、類別與方法等多層符號內。自行替快照補證據的工具須選最內層的方法或函式。Bloodhound 的 `incident_links.py` 須先更新，否則會漏掉訊息事件。
+- `embed` 也為符號計算向量，首次執行的筆數會明顯增加。內容相同的符號在之後的版本沿用既有向量。
+- 改用其他工具時，實作 [`SymbolProvider`](../../raggle/symbols.py) 並傳入 `analyze(symbols=…)`。
 
 Spring 設定可加 `"supplies": [{"field":"demo-widgets:POST /demo/widgets/search#output:items[].widgetId","operation":"demo-widgets:GET /demo/widgets/{widgetId}","param":"widgetId"}]`。同名同型別的推斷僅供查圖。消費系統審核後由管理者在 `supply_confirmation` 記錄 consumer_id、snapshot_id 和關聯 ordinal。多筆可用供給須明填參數來源，功能須對應可見操作的同名同來源參數。
 

@@ -12,13 +12,16 @@ from psycopg.rows import dict_row, tuple_row
 from raggle.access import ReaderIdentity, ReadScope, authorized_read
 from raggle.deployment import DeploymentResolution
 from raggle.read import _read_evidence, _select_entities
-from raggle.store import SnapshotRef
+from raggle.store import SnapshotRef, select_snapshot
 
 Direction = Literal["incoming", "outgoing", "both"]
 CallStop = Literal["dynamic_url", "unmapped_service", "non_http", "call_depth", "ambiguous_method"]
-StopReason = Literal["leaf", "cycle", "depth_limit"] | CallStop
+SymbolStop = Literal["symbols_pruned", "symbols_unavailable"]
+StopReason = Literal["leaf", "cycle", "depth_limit", "path_limit"] | CallStop | SymbolStop
 GraphStatus = Literal["complete", "no_version", "no_dependency", "partial_coverage"]
 MAX_DEPTH = 16
+# Shared helpers multiply the paths through a call graph.
+MAX_PATHS = 5000
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,11 +146,46 @@ def graph(
                     continue
             roots.extend(NodeRef(root.snapshot, row["kind"], row["id"]) for row in root.entities)
         if not roots:
-            return GraphResult("no_version")
+            return _pruned_symbol(scope, service, root_commits, entity_id) if kind == "symbol" else GraphResult("no_version")
         result = _walk(scope, tuple(roots), max_depth, lambda _: (direction, relation_kinds), selected)
         if relation_kinds is None or "call" in relation_kinds:
             return _call_stops(result)
         return result
+
+
+def _pruned_symbol(
+    scope: ReadScope, service: str, commits: tuple[str | None, ...], entity_id: str,
+) -> GraphResult:
+    """Say that symbols were cleared, whether or not this one ever existed."""
+    if not scope.allows_service(service):
+        return GraphResult("no_version")
+    roots, gaps = [], []
+    for commit in commits:
+        snapshot = select_snapshot(scope.connection, service, commit)
+        if snapshot is None:
+            continue
+        _, found = _read_graph_details(scope, snapshot, set())
+        cleared = [gap for gap in found if gap["kind"] == "symbols_pruned"]
+        if cleared:
+            roots.append(NodeRef(snapshot, "symbol", entity_id))
+            gaps.extend(CoverageGap(snapshot, gap["kind"], gap["reason"], None, ()) for gap in cleared)
+    if not roots:
+        return GraphResult("no_version")
+    scope.match(*(root.snapshot for root in roots))
+    paths = tuple(GraphPath(root, (), "symbols_pruned") for root in roots)
+    return GraphResult("partial_coverage", tuple(roots), (), paths, tuple(gaps))
+
+
+def _needs_symbols(rules: Rules, kind: str) -> bool:
+    """Whether these rules look for relations that only the symbol layer holds."""
+    direction, kinds = rules(kind)
+    if kind == "symbol":
+        wanted = {"invokes", "imports", "implements", "raises"}
+    elif kind in ("operation", "error_code") and direction != "outgoing":
+        wanted = {"implements" if kind == "operation" else "raises"}
+    else:
+        return False
+    return kinds is None or not wanted.isdisjoint(kinds)
 
 
 def _call_stops(result: GraphResult) -> GraphResult:
@@ -351,6 +389,10 @@ def _walk(
     visited: dict[SnapshotRef, set[NodeRef]] = defaultdict(set)
 
     def visit(nodes: tuple[NodeRef, ...], relations: tuple[GraphRelation, ...]) -> None:
+        if len(paths) >= MAX_PATHS:
+            if len(paths) == MAX_PATHS:
+                paths.append(GraphPath(nodes[0], relations, "path_limit"))
+            return
         current = nodes[-1]
         visited[current.snapshot].add(current)
         # In both directions, do not turn around on the same relation.
@@ -368,7 +410,7 @@ def _walk(
 
     for root in roots:
         visit((root,), ())
-    return _materialize(scope, roots, paths, visited)
+    return _materialize(scope, roots, paths, visited, rules)
 
 
 def _read_graph_details(
@@ -405,17 +447,26 @@ def _materialize(
     roots: tuple[NodeRef, ...],
     paths: list[GraphPath],
     visited: dict[SnapshotRef, set[NodeRef]],
+    rules: Rules,
 ) -> GraphResult:
     graph_nodes = []
     coverage_gaps = []
     evidence_by_snapshot = {}
     relation_ids = defaultdict(set)
+    missing_symbols: dict[SnapshotRef, SymbolStop] = {}
     for path in paths:
         for edge in path.relations:
             relation_ids[edge.snapshot].update(edge.evidence_ids)
 
     for snapshot, nodes in visited.items():
         entities, gaps = _read_graph_details(scope, snapshot, nodes)
+        if any(_needs_symbols(rules, node.kind) for node in nodes):
+            # A cleared layer explains more than one that was never complete.
+            for reason in reversed(get_args(SymbolStop)):
+                if any(gap["kind"] == reason for gap in gaps):
+                    missing_symbols[snapshot] = reason
+        else:
+            gaps = [gap for gap in gaps if gap["kind"] not in get_args(SymbolStop)]
         ids = relation_ids[snapshot] | {node.id for node in nodes if node.kind == "evidence"}
         for row in (*entities.values(), *gaps):
             ids.update(row["evidence_ids"])
@@ -442,11 +493,20 @@ def _materialize(
                 resolved_edges[edge] = replace(
                     edge, evidence=tuple(evidence[key] for key in edge.evidence_ids if key in evidence),
                 )
+
+    def stop(path: GraphPath) -> StopReason:
+        node = path.start
+        for edge in path.relations:
+            node = edge.target if edge.source == node else edge.source
+        if path.stop_reason == "leaf" and _needs_symbols(rules, node.kind):
+            return missing_symbols.get(node.snapshot, "leaf")
+        return path.stop_reason
+
     paths = tuple(
-        replace(path, relations=tuple(resolved_edges[edge] for edge in path.relations))
+        replace(path, relations=tuple(resolved_edges[edge] for edge in path.relations), stop_reason=stop(path))
         for path in paths
     )
-    if coverage_gaps or any(path.stop_reason == "depth_limit" for path in paths):
+    if coverage_gaps or any(path.stop_reason in ("depth_limit", "path_limit") for path in paths):
         status = "partial_coverage"
     elif resolved_edges:
         status = "complete"

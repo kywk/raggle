@@ -8,7 +8,7 @@
 
 ## 現況
 
-- DR-01～DR-24、DR-27 完成，全套測試 55 passed（含 DR-A17、DR-A21）。DR-25（CodeGraph 呼叫圖供應者）與 DR-26（保留策略）等 CodeGraph 授權與 CI 可安裝性確認，尚未實作。
+- DR-01～DR-27 完成，全套測試 67 passed（含 DR-A17、DR-A21～A23）。`analyze` 以 CodeGraph 補上[符號層級](docs/guides/snapshots.md#符號層級)，`prune` [清除舊版符號](docs/guides/cli.md#清除舊版符號)。
 - 檢索預設 `hybrid`（RRF 合併向量與字面）。embedding 以 OpenAI-compatible 供應方補算；本機評估與智能客服實驗使用 Ollama 的 `bge-m3`（1024 維）。DR-A13 真實模型離線結果：Top-1 87.5%、Top-5 100%，見[驗收命令](.agent-rules/verification.md#dr-a13-真實模型離線評估)。
 - 智能客服實驗（cowyao）已把 Raggle 當作唯一知識來源：以消費系統 `cp-assistant` 讀取，用途 `assistant.catalog` 匯出目錄包、`assistant.planning` 供 agent 規劃查詢，受眾上限 policyholder。細節見[存取設定](docs/guides/store.md#智能客服讀者cp-assistant)。
 - 跨 repo 交接與整體進度以 CP 後端 `docs/cowyao/handoff.md` 為準，本 repo 不另存交接紀錄。

@@ -57,7 +57,7 @@ RAGGLE_EMBED_MODEL=bge-m3 RAGGLE_EMBED_DIMENSIONS=1024 RAGGLE_EVAL_REAL=1 \
 
 ## 參數供給與分析
 
-在相同測試資料庫環境使用 `uv run --locked pytest -v -k 'dr_a18 or dr_a19 or dr_a20'`。DR-A18 核對宣告與推斷、消費系統確認及目錄包。DR-A19 比較兩種框架重跑輸出與宣告優先序。DR-A20 以合成提案重播審核前後的直接 SQL、get 與目錄包。
+在相同測試資料庫環境使用 `uv run --locked pytest -v -k 'dr_a18 or dr_a19 or dr_a20'`。符號層級另以 `uv run --locked pytest -v tests/test_symbols.py` 驗證 DR-A22 與 DR-A23，PATH 須有 CodeGraph 1.6.7，否則相關的兩項會略過。DR-A18 核對宣告與推斷、消費系統確認及目錄包。DR-A19 比較兩種框架重跑輸出與宣告優先序。DR-A20 以合成提案重播審核前後的直接 SQL、get 與目錄包。
 
 ## DR-A21 GitLab 合成服務
 
