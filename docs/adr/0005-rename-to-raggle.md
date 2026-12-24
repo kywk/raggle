@@ -10,7 +10,7 @@
 | 擷取器 `dogstack-nuxt`、`dogstack-spring` | 屬於快照內容。改名會使同一 commit 的摘要不同，重新匯入時被視為衝突 |
 | 服務倉庫的 `.dogstack/` 設定與覆蓋檔 | 由各服務保管並經 MR 審核 |
 
-舊的 `dogstack` 匯入名稱、`dogstack`、`dogstack-mcp` 指令與 `DOGSTACK_*` 環境變數仍可使用，新舊變數並存時以 `RAGGLE_*` 為準。Bloodhound 等消費系統全部改用新名後即可移除。
+更名初期保留舊的匯入名稱、指令與 `DOGSTACK_*` 環境變數。Bloodhound、Charlotte 與 CP 改用新名後，已於 2026-12-24 移除相容層，不再接受舊名。
 
 ## Consequences
 

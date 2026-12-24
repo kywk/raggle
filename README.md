@@ -2,13 +2,13 @@
 
 多個 AI 產品共用的軟體知識庫：記錄各服務在特定版本下有哪些功能、操作、欄位、錯誤碼與彼此關聯，每筆都附原始碼證據，並依「消費系統＋用途＋受眾」控管可見範圍。
 
-專案原名 Dogstack。升級前先執行 `pip uninstall dogstack`，舊的匯入名稱、指令與環境變數仍可使用。資料庫角色等[已存識別](docs/adr/0005-rename-to-raggle.md)維持不變。
+專案原名 Dogstack，舊的匯入名稱、指令與環境變數已移除，請依[更名步驟](docs/guides/consumer-migration.md)改用新名。資料庫角色等[已存識別](docs/adr/0005-rename-to-raggle.md)維持不變。
 
 > snapshot-v1（SQLite、只用標準庫）已由 [ADR 0001](docs/adr/0001-rebuild-on-postgresql-entity-relation-model.md) 取代，v1 程式與文件已移除，不做遷移與向下相容。快照採用 PostgreSQL 上的實體與關聯模型。
 
 ## 現況
 
-- DR-01～DR-24、DR-27 完成，全套測試 59 passed（含 DR-A17、DR-A21）。DR-25（CodeGraph 呼叫圖供應者）與 DR-26（保留策略）等 CodeGraph 授權與 CI 可安裝性確認，尚未實作。
+- DR-01～DR-24、DR-27 完成，全套測試 55 passed（含 DR-A17、DR-A21）。DR-25（CodeGraph 呼叫圖供應者）與 DR-26（保留策略）等 CodeGraph 授權與 CI 可安裝性確認，尚未實作。
 - 檢索預設 `hybrid`（RRF 合併向量與字面）。embedding 以 OpenAI-compatible 供應方補算；本機評估與智能客服實驗使用 Ollama 的 `bge-m3`（1024 維）。DR-A13 真實模型離線結果：Top-1 87.5%、Top-5 100%，見[驗收命令](.agent-rules/verification.md#dr-a13-真實模型離線評估)。
 - 智能客服實驗（cowyao）已把 Raggle 當作唯一知識來源：以消費系統 `cp-assistant` 讀取，用途 `assistant.catalog` 匯出目錄包、`assistant.planning` 供 agent 規劃查詢，受眾上限 policyholder。細節見[存取設定](docs/guides/store.md#智能客服讀者cp-assistant)。
 - 跨 repo 交接與整體進度以 CP 後端 `docs/cowyao/handoff.md` 為準，本 repo 不另存交接紀錄。

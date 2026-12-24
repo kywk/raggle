@@ -25,7 +25,7 @@ READER_ENV = {
 
 
 def run_cli(dsn, *args, reader=None, exit_code=0):
-    env = {key: value for key, value in os.environ.items() if not key.startswith(("RAGGLE_", "DOGSTACK_"))}
+    env = {key: value for key, value in os.environ.items() if not key.startswith("RAGGLE_")}
     env.update(reader or {}, RAGGLE_DSN=dsn)
     result = subprocess.run(
         [sys.executable, "-m", "raggle", *args], env=env, capture_output=True,

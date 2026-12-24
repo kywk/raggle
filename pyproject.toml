@@ -18,15 +18,12 @@ dependencies = [
 [project.scripts]
 raggle = "raggle.cli:main"
 raggle-mcp = "raggle.mcp:main"
-# Old names, see docs/adr/0005-rename-to-raggle.md.
-dogstack = "raggle.cli:main"
-dogstack-mcp = "raggle.mcp:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
 
 [tool.setuptools]
-packages = ["raggle", "dogstack"]
+packages = ["raggle"]
 
 [tool.setuptools.package-data]
 raggle = ["snapshot-v3.schema.json", "metadata.schema.json"]

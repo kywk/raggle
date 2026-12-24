@@ -52,7 +52,7 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 | DR-24 CI 範本 | `ci/gitlab/raggle.gitlab-ci.yml`：MR 預覽匯入、合併後 promote、匯入後 `embed`；只用確定性步驟 | DR-22、DR-16 | DR-A21 以合成服務重播通過 |
 | DR-25 呼叫圖供應者 | 供應者介面；CodeGraph SQLite 轉接（在拋棄式 checkout 建索引）；`invokes`、`imports`、`implements`；`graph` 混合走訪 | DR-22 | DR-A22 通過；授權與 CI 可用性已確認 |
 | DR-26 保留策略 | `raggle prune`、快照「符號層級已清除」標示、`graph` 回 `partial_coverage` | DR-25 | DR-A23 通過 |
-| DR-27 更名 | 套件、指令、環境變數與文件由 Dogstack 改為 Raggle，保留[已存資料的識別](../adr/0005-rename-to-raggle.md)與舊名相容層 | DR-24 | 全套測試通過；舊的匯入、指令與環境變數有測試 |
+| DR-27 更名 | 套件、指令、環境變數與文件由 Dogstack 改為 Raggle，保留[已存資料的識別](../adr/0005-rename-to-raggle.md)，消費系統改用新名後移除相容層 | DR-24 | 全套測試通過；套件不再提供舊的匯入、指令與環境變數 |
 
 ## 平行化
 

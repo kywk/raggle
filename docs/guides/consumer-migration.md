@@ -8,7 +8,7 @@
 
 ## 由 dogstack 改用 raggle
 
-先移除舊的 `dogstack` 套件再安裝新版。將 `dogstack.*` 匯入改為 `raggle.*`，`DOGSTACK_*` 改為 `RAGGLE_*`，指令改為 `raggle`。查詢介面與回傳格式不變。Charlotte 與 Bloodhound 已改用新名。其他尚未改用的消費系統由[相容層](../adr/0005-rename-to-raggle.md)支援。
+先移除舊的 `dogstack` 套件再安裝新版。將 `dogstack.*` 匯入改為 `raggle.*`，`DOGSTACK_*` 改為 `RAGGLE_*`，指令改為 `raggle`。查詢介面與回傳格式不變。舊名已不再接受，未改用的消費系統會在匯入或讀取設定時失敗。資料庫角色等[已存識別](../adr/0005-rename-to-raggle.md)維持不變。
 
 ## 登記並匯入合成資料集
 
