@@ -71,3 +71,7 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 ## 跨 repo 交接
 
 智能客服（cowyao）的整體進度、環境與待決事項以 CP 後端 `docs/cowyao/handoff.md` 為準，本 repo 不另存交接。
+
+## 2026-12-25 部署身分分離（Charlotte CH-44）
+
+從 46d7f8d 在 feature/service-deployer 加入 V12 與[角色切換](../guides/store.md#分離-ci-與-cd)。DR-A4、DR-A5、DR-A6 相關測試 `uv run --locked pytest -q tests/test_deployment.py tests/test_access.py` 在 PostgreSQL 16 通過 6 項，無略過。涵蓋原 CI 相容、綁定後禁寫、跨服務、唯讀與發布拒權。部署端另行配置獨立登入。
