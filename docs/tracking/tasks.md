@@ -70,3 +70,9 @@ DS-01～DS-11（snapshot-v1、SQLite 索引、KnowledgeMatrix）已被 [ADR 0001
 ## 跨 repo 交接
 
 智能客服（cowyao）的整體進度、環境與待決事項以 CP 後端 `docs/cowyao/handoff.md` 為準，本 repo 不另存交接。
+
+### DR-16、DR-17 部署讀者回歸（2026-12-24）
+
+新增批次補算逾時設定，互動查詢維持原逾時。以合成資料驗證已安裝 CLI 的讀者、
+混合命中、降級、版本切換及撤權。詳見[重播步驟](../../.agent-rules/verification.md#部署讀者與版本切換重播)。
+實際宿主 PATH、核准目錄及跨版本整批拒收由消費端另驗。

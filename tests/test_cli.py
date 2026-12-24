@@ -136,3 +136,62 @@ def test_cli_publishes_and_queries_with_database_roles(db_dsn, role_dsn):
         ("assist", "demo-reader", None, [snapshot["snapshot_id"]]),
         ("other", "demo-reader", "demo-task", []),
     ]
+
+
+def test_installed_reader_release_and_revocation(db_dsn, role_dsn, tmp_path):
+    """Run the installed entry point outside the checkout with an isolated reader."""
+    api = read_json(API)
+    service, commit = api["service"], api["commit"]
+    with psycopg.connect(db_dsn) as admin:
+        admin.execute("INSERT INTO dataset VALUES ('demo-data', 'demo-owner')")
+        admin.execute("INSERT INTO service VALUES (%s, 'demo-data')", (service,))
+        original = import_snapshot(admin, api)
+        promote_snapshot(admin, service, commit)
+
+    def reader(admin, role):
+        admin.execute("INSERT INTO consumer VALUES ('demo-portal', 'demo-project', 'demo-workspace', "
+                      "ARRAY['policyholder'], %s)", (role,))
+        admin.execute("INSERT INTO dataset_reader VALUES ('demo-data', 'demo-portal', 'assist')")
+
+    def writer(admin, role):
+        admin.execute("UPDATE service SET ci_role = %s WHERE id = %s", (role, service))
+
+    def cli(dsn, *args, settings=None, timeout=30):
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith(("RAGGLE_", "DOGSTACK_")) and k != "PYTHONPATH"}
+        env.update(PATH=str(Path(sys.executable).parent), RAGGLE_DSN=dsn)
+        result = subprocess.run(["raggle", *args], env={**env, **(settings or {})}, cwd=tmp_path,
+                                capture_output=True, text=True, timeout=timeout, check=True)
+        return json.loads(result.stdout)
+
+    search = ("search", "理賠", "--service", service, "--kind", "operation")
+    with role_dsn("dogstack_app", reader) as dsn:
+        if os.getenv("RAGGLE_EVAL_REAL") == "1":
+            vector = {k: v for k, v in os.environ.items() if k.startswith("RAGGLE_EMBED_")}
+            with role_dsn("dogstack_ci", writer) as ci:
+                result = cli(ci, "embed", "--service", service, "--commit", commit,
+                             settings=vector, timeout=300)
+                assert result["computed"] > 0
+            live = cli(dsn, *search, settings={**READER_ENV, **vector})
+            assert live["degraded"] is None
+            assert live["hits"][0]["sources"] == ["lexical", "semantic"]
+
+        offline = cli(dsn, *search, settings=READER_ENV)
+        assert offline["degraded"] == "lexical_only"
+        first = offline["hits"][0]
+        assert first["sources"] == ["lexical"]
+        assert first["snapshot"]["content_digest"] == original.content_digest
+        with psycopg.connect(db_dsn) as admin:
+            updated = import_snapshot(admin, dict(api, commit="3" * 40))
+            promote_snapshot(admin, service, updated.commit)
+        latest = cli(dsn, *search, settings=READER_ENV)
+        assert latest["hits"]
+        assert all(hit["snapshot"]["commit"] == updated.commit and
+                   hit["snapshot"]["content_digest"] == updated.content_digest for hit in latest["hits"])
+        pinned = (*search, "--mode", "lexical", "--commit", commit)
+        assert cli(dsn, *pinned, settings=READER_ENV)["hits"] == offline["hits"]
+        for key in ("RAGGLE_CONSUMER", "RAGGLE_PROJECT", "RAGGLE_WORKSPACE", "RAGGLE_PURPOSE"):
+            assert not cli(dsn, *pinned, settings={**READER_ENV, key: "other"})["hits"]
+        with psycopg.connect(db_dsn) as admin:
+            admin.execute("DELETE FROM dataset_reader WHERE dataset_id = 'demo-data'")
+        assert not cli(dsn, *pinned, settings=READER_ENV)["hits"]
