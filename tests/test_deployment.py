@@ -113,3 +113,35 @@ def test_rollout_rollback_and_pending_release(db_dsn, role_connection):
         ).fetchall()
     assert audits[:4] == [([first.snapshot_id],), ([first.snapshot_id],), ([first.snapshot_id],), ([],)]
     assert audits[-1] == (sorted([first.snapshot_id, second.snapshot_id]),)
+
+
+def test_service_cd_binding_disables_ci_deployment_writes(db_dsn, role_connection):
+    args = dict(environment="demo", service="a", artifact="v1", commit="a" * 40,
+                started_at=datetime(2026, 1, 1, tzinfo=UTC))
+    end = datetime(2026, 1, 2, tzinfo=UTC)
+
+    def ci_setup(admin, role):
+        admin.execute("INSERT INTO dataset VALUES ('demo', 'owner')")
+        admin.execute("INSERT INTO service (id,dataset_id,ci_role) VALUES ('a','demo',%s),('b','demo',NULL)", (role,))
+
+    def cd_setup(admin, role):
+        admin.execute("UPDATE service SET cd_role=%s WHERE id='a'", (role,))
+
+    with role_connection("dogstack_ci", ci_setup) as ci:
+        old = record_deployment(ci, **args)
+        with role_connection("dogstack_cd", cd_setup) as cd:
+            new = args | {"artifact": "v2"}
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                record_deployment(ci, **new)
+            assert ci.execute("UPDATE deployment SET ended_at=%s WHERE id=%s", (end, old)).rowcount == 0
+            assert end_deployment(cd, old, end)
+            assert record_deployment(cd, **new) == record_deployment(cd, **new)
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                record_deployment(cd, **(args | {"service": "b"}))
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                cd.execute("INSERT INTO snapshot_release (snapshot_id) VALUES (1)")
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                cd.execute("SELECT * FROM snapshot")
+            with role_connection("dogstack_app", lambda *_: None) as reader:
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    record_deployment(reader, **args)

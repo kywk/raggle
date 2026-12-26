@@ -47,3 +47,9 @@ raggle export-catalog --consumer demo-portal --purpose assist \
 - 本機部署使用唯讀登入角色 `cowyao_reader`，連線字串放在 0600 私有檔，由宿主注入 agent 子程序。
 - 混合檢索需要的 `RAGGLE_EMBED_*` 與補算端一致（本機為 Ollama `bge-m3`，1024 維）。
 - 本機資料庫、角色與授權狀態屬私有部署，不放進本 repo；整體交接見 CP 後端 `docs/cowyao/handoff.md`。
+
+## 分離 CI 與 CD
+
+V12 起，每個服務可以另建只繼承 `dogstack_cd` 的獨立 LOGIN、NOBYPASSRLS 角色。先停止舊登記工作，由管理者把登入角色名稱填入 `service.cd_role`，再切換 CD 連線。Bloodhound 使用 BH_CD_DSN，Charlotte 使用 CHARLOTTE_CD_DSN。兩者沿用 record_deployment 和 end_deployment。部署角色只查自己的服務識別與部署、登記及關閉區間，不能讀快照或正式化。CI 仍可讀本服務部署，但不能再寫入。讀者與各寫入角色不可混用或交叉授予群組。
+
+未設定的服務沿用原 CI 登記。撤權請停用登入並終止既有連線，保留綁定或換成專用停用角色。清空 cd_role 會重新授予 CI 部署寫權，僅用於明確回切。
